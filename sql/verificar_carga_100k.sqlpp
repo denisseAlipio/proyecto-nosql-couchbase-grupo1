@@ -1,0 +1,11 @@
+-- Verificar en Query Workbench después de ejecutar los scripts.
+SELECT COUNT(*) AS total_pedidos
+FROM `ecommerce_db`.`gestion_pedidos`.`pedidos`;
+
+SELECT COUNT(DISTINCT p.cliente_id) AS clientes_distintos
+FROM `ecommerce_db`.`gestion_pedidos`.`pedidos` AS p;
+
+SELECT p.estado_actual, COUNT(*) AS cantidad
+FROM `ecommerce_db`.`gestion_pedidos`.`pedidos` AS p
+GROUP BY p.estado_actual
+ORDER BY cantidad DESC;
