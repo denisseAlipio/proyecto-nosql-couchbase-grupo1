@@ -1,32 +1,26 @@
-# Scripts para reproducir la carga de 100 000 pedidos
+# Scripts originales de pruebas Couchbase (Grupo 1)
 
-> **Origen:** implementación reconstruida a partir de la estructura JSON del repositorio y de los resultados documentados en el informe. **No son copias verificadas de los archivos originales** que se ejecutaron en el equipo de pruebas. Los tiempos y distribuciones obtenidos pueden ser diferentes.
+Estos cinco archivos Python fueron recuperados de la laptop de desarrollo y aportados al proyecto. **No se ejecutaron nuevamente durante esta incorporación a GitHub.** Los tiempos y conteos del informe corresponden a las pruebas previas.
 
-## Archivos
-
-- `generar_pedidos.py`: toma `pedido::ORD-001` como plantilla, lo conserva y genera hasta `pedido::ORD-100000` mediante el SDK Python de Couchbase. Por defecto solo muestra una vista previa.
-- `diversificar_pedidos.py`: reparte los documentos generados entre 100 identificadores de cliente y cinco estados. Conserva el pedido original. Usa una semilla fija para reproducibilidad.
-- `../sql/verificar_carga_100k.sqlpp`: consultas para confirmar el total, los clientes distintos y la distribución de estados.
+## Orden y función
+1. `prueba_conexion.py`: verifica acceso a `cliente::CLI-001`.
+2. `prueba_crud_kv.py`: ejecuta inserción, lectura, actualización y eliminación del cliente de prueba `CLI-KV-001`. **No repetir si existe esa clave**: `insert()` fallaría.
+3. `generar_clientes.py`: crea o actualiza 99 clientes `CLI-TEST-002` a `CLI-TEST-100`. Con el cliente original `CLI-001` suman 100.
+4. `generar_pedidos.py`: parte de `pedido::ORD-001` y crea o actualiza 99 999 pedidos con IDs `pedido::ORD-TEST-000002` hasta `pedido::ORD-TEST-100000`. Modifica cantidades, totales y fechas sintéticas.
+5. `diversificar_pedidos.py`: recupera los 100 clientes y modifica los 99 999 pedidos de prueba para distribuir cliente, estado, historial, pago y envío. Conserva `pedido::ORD-001`.
 
 ## Requisitos
+- Python y `pip install -r scripts/requirements.txt`.
+- Couchbase accesible en `couchbase://127.0.0.1`, usuario `Administrator`, bucket `ecommerce_db`, scope `gestion_pedidos`, colecciones `clientes` y `pedidos`.
+- Documento inicial `cliente::CLI-001` y plantilla `pedido::ORD-001` creados previamente.
+- Los scripts solicitan la contraseña con `getpass()`; no contienen una contraseña escrita.
 
-- Python 3.10+ y `pip install -r requirements.txt`.
-- Couchbase Server operativo, bucket `ecommerce_db`, scope `gestion_pedidos`, colección `pedidos`.
-- Documento de plantilla `pedido::ORD-001` ya insertado.
-- Configurar `CB_USER` y `CB_PASSWORD` localmente; opcionalmente `CB_CONNSTR`, `CB_BUCKET`, `CB_SCOPE`, `CB_COLLECTION`. **Nunca subir credenciales reales**.
+## Precaución
+**No ejecutar los scripts masivos sobre un entorno con datos importantes sin respaldo.** Usan `upsert()` o `replace()` y pueden sobrescribir documentos existentes. El generador de pedidos debe ejecutarse antes que el diversificador, y los clientes deben existir antes de diversificar.
 
-## Ejecución
+Para inspeccionar el código sin ejecutarlo, abrir los archivos en un editor de texto. Para ejecutar deliberadamente desde PowerShell, situarse en la raíz del repositorio y usar `python scripts/nombre_archivo.py`.
 
-```powershell
-$env:CB_USER = "Administrator"
-$env:CB_PASSWORD = "<contraseña-local>"
-python scripts/generar_pedidos.py --total 100000
-python scripts/generar_pedidos.py --total 100000 --execute
-python scripts/diversificar_pedidos.py --total 100000 --seed 42 --execute
-```
+## Comprobación
+Consultar `sql/verificar_carga_100k.sqlpp` desde Query Workbench. Los resultados de referencia del informe fueron 100 000 pedidos, 100 clientes distintos y 99 999 pedidos sintéticos diversificados; la ejecución actual podría variar si se modifica el entorno.
 
-**Precaución:** ambos scripts usan `upsert` y pueden reemplazar documentos con los mismos IDs. Usarlos solamente en una base de **prueba**, no sobre la base de producción ni sobre la ejecución original sin respaldo. La diversificación requiere que existan todos los IDs de la carga previa. Los scripts no crean documentos en `clientes`; si se necesita integridad referencial lógica, deberán existir los 100 IDs de cliente.
-
-## Evidencias históricas del informe
-
-La sesión anterior reportó 99 999 documentos sintéticos cargados en 73,04 s (además del original), luego 99 999 actualizados en 129,19 s. Se verificaron 100 000 pedidos, 100 clientes distintos y distribución por estado. Estos resultados pertenecen a **otra ejecución anterior**, no se han reproducido usando los archivos reconstruidos de esta rama.
+**No subir archivos de contraseñas, volúmenes Docker ni exportaciones de datos sensibles.**
