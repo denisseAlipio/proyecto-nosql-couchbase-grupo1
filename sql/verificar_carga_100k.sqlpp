@@ -1,4 +1,4 @@
--- Verificar en Query Workbench después de ejecutar los scripts.
+-- Consultas SQL++ de comprobación de la carga real.
 SELECT COUNT(*) AS total_pedidos
 FROM `ecommerce_db`.`gestion_pedidos`.`pedidos`;
 
