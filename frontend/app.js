@@ -154,9 +154,15 @@
     const params = new URLSearchParams();
     for (const key of ["cliente_id", "estado", "fecha_desde", "fecha_hasta"]) {
       const value = String(form.get(key) || "").trim();
-      if (value) {
-        params.set(key, key === "fecha_desde" ? value + "T00:00:00" :
-          key === "fecha_hasta" ? value + "T23:59:59" : value);
+      if (!value) continue;
+      if (key === "fecha_desde" || key === "fecha_hasta") {
+        // La fecha elegida se interpreta en el horario local del navegador.
+        // Couchbase guarda los pedidos nuevos como ISO 8601 UTC (+00:00).
+        const hour = key === "fecha_desde" ? "T00:00:00" : "T23:59:59";
+        const inUtc = new Date(value + hour).toISOString().replace(".000Z", "+00:00");
+        params.set(key, inUtc);
+      } else {
+        params.set(key, value);
       }
     }
     params.set("limite", "20");
