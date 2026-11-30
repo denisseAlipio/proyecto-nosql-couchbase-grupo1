@@ -1,5 +1,5 @@
 """API REST para el sistema de pedidos. Las claves siguen la convención del repositorio."""
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from uuid import uuid4
 
@@ -138,7 +138,22 @@ def inicio():
 
 @app.get("/salud")
 def salud():
-    return {"estado": "OK", "servicio": "FastAPI"}
+    """Comprueba las colecciones KV y la disponibilidad del servicio Query."""
+    try:
+        for nombre in ("clientes", "productos", "pedidos"):
+            # Comprobar acceso KV sin crear ni modificar documentos.
+            obtener_coleccion(nombre).exists(
+                "__healthcheck__", timeout=timedelta(seconds=3)
+            )
+        filas = list(obtener_scope().query(
+            "SELECT RAW 1",
+            QueryOptions(timeout=timedelta(seconds=3)),
+        ))
+        if filas != [1]:
+            raise HTTPException(503, "El servicio Query no respondió correctamente")
+    except (CouchbaseException, KeyError):
+        raise HTTPException(503, "Couchbase no disponible")
+    return {"estado": "OK", "servicio": "FastAPI", "couchbase": "OK"}
 
 
 @app.get("/clientes")
