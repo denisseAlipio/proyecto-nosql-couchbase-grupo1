@@ -8,13 +8,16 @@ from couchbase.exceptions import (
     CouchbaseException,
     DocumentExistsException,
     DocumentNotFoundException,
+    TransactionCommitAmbiguous,
+    TransactionExpired,
+    TransactionFailed,
 )
 from couchbase.options import QueryOptions
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
-from db import obtener_coleccion, obtener_scope
+from db import obtener_cluster, obtener_coleccion, obtener_scope
 
 app = FastAPI(
     title="API Ecommerce Couchbase",
@@ -301,61 +304,120 @@ def consultar_pedido(pedido_id: str):
 
 @app.post("/pedidos", status_code=201)
 def crear_pedido(datos: PedidoEntrada):
-    cliente = obtener("clientes", f"cliente::{datos.cliente_id}")[0]
-    if not cliente.get("activo", True):
-        raise HTTPException(400, "El cliente está inactivo")
-    items = []
-    total = Decimal("0")
-    moneda = None
-    # Acumular cantidades por producto antes de validar el stock.
+    # Consolidar cantidades antes de iniciar la transacción (ERR-002).
     cantidades: dict[str, int] = {}
     for item in datos.items:
         cantidades[item.producto_id] = (
             cantidades.get(item.producto_id, 0) + item.cantidad
         )
 
-    for producto_id, cantidad in cantidades.items():
-        producto = obtener("productos", f"producto::{producto_id}")[0]
-        if not producto.get("activo", True):
-            raise HTTPException(400, f"Producto inactivo: {producto_id}")
-        if cantidad > int(producto.get("stock", 0)):
-            raise HTTPException(400, f"Stock insuficiente: {producto_id}")
-        actual = producto.get("moneda", "PEN")
-        if moneda and actual != moneda:
-            raise HTTPException(400, "No se pueden mezclar monedas")
-        moneda = actual
-        precio = Decimal(str(producto["precio"]))
-        subtotal = precio * cantidad
-        total += subtotal
-        items.append({
-            "producto_id": producto_id,
-            "nombre": producto["nombre"],
-            "cantidad": cantidad,
-            "precio_unitario": float(precio),
-            "subtotal": float(subtotal),
-        })
+    # El identificador y la fecha no cambian si el SDK reintenta la transacción.
     pedido_id = f"ORD-{uuid4().hex[:12].upper()}"
+    clave_pedido = f"pedido::{pedido_id}"
     fecha = ahora()
-    doc = {
-        "tipo": "pedido", "pedido_id": pedido_id,
-        "cliente_id": datos.cliente_id,
-        "cliente_resumen": {
-            "nombre": cliente.get("nombre"),
-            "email": cliente.get("email"),
-        },
-        "fecha_creacion": fecha,
-        "estado_actual": "pendiente",
-        "items": items,
-        "total": float(total),
-        "moneda": moneda or "PEN",
-        "pago": {"metodo": None, "transaccion_id": None,
-                 "estado": "pendiente", "fecha": None},
-        "envio": {"direccion": datos.direccion_envio or cliente.get("direccion", ""),
-                  "courier": None, "tracking": None, "estado": "pendiente"},
-        "historial_estados": [{"estado": "pendiente", "fecha": fecha}],
-    }
-    # Prototipo: se verifica stock disponible, pero aún no se descuenta ni reserva.
-    return insertar("pedidos", f"pedido::{pedido_id}", doc)
+    doc_confirmado = None
+    rechazo = None
+
+    def leer(ctx, coleccion, clave):
+        try:
+            return ctx.get(coleccion, clave)
+        except DocumentNotFoundException:
+            raise HTTPException(404, f"Documento no encontrado: {clave}")
+
+    def transaccion(ctx):
+        nonlocal doc_confirmado, rechazo
+        # Reiniciar el estado local en cada intento automático del SDK.
+        doc_confirmado = None
+        rechazo = None
+        try:
+            cliente = leer(
+                ctx, clientes, f"cliente::{datos.cliente_id}"
+            ).content_as[dict]
+            if not cliente.get("activo", True):
+                raise HTTPException(400, "El cliente está inactivo")
+
+            items = []
+            total = Decimal("0")
+            moneda = None
+            for producto_id, cantidad in cantidades.items():
+                resultado = leer(ctx, productos, f"producto::{producto_id}")
+                producto = resultado.content_as[dict]
+                if not producto.get("activo", True):
+                    raise HTTPException(400, f"Producto inactivo: {producto_id}")
+                stock = int(producto.get("stock", 0))
+                if cantidad > stock:
+                    raise HTTPException(400, f"Stock insuficiente: {producto_id}")
+
+                actual = producto.get("moneda", "PEN")
+                if moneda and actual != moneda:
+                    raise HTTPException(400, "No se pueden mezclar monedas")
+                moneda = actual
+                precio = Decimal(str(producto["precio"]))
+                subtotal = precio * cantidad
+                total += subtotal
+                items.append({
+                    "producto_id": producto_id,
+                    "nombre": producto["nombre"],
+                    "cantidad": cantidad,
+                    "precio_unitario": float(precio),
+                    "subtotal": float(subtotal),
+                })
+
+                # El descuento queda preparado, no confirmado, hasta el commit.
+                producto["stock"] = stock - cantidad
+                ctx.replace(resultado, producto)
+
+            doc = {
+                "tipo": "pedido", "pedido_id": pedido_id,
+                "cliente_id": datos.cliente_id,
+                "cliente_resumen": {
+                    "nombre": cliente.get("nombre"),
+                    "email": cliente.get("email"),
+                },
+                "fecha_creacion": fecha,
+                "estado_actual": "pendiente",
+                "items": items,
+                "total": float(total),
+                "moneda": moneda or "PEN",
+                "pago": {"metodo": None, "transaccion_id": None,
+                         "estado": "pendiente", "fecha": None},
+                "envio": {"direccion": datos.direccion_envio or cliente.get("direccion", ""),
+                          "courier": None, "tracking": None, "estado": "pendiente"},
+                "historial_estados": [{"estado": "pendiente", "fecha": fecha}],
+            }
+            ctx.insert(pedidos, clave_pedido, doc)
+            doc_confirmado = doc
+        except HTTPException as exc:
+            # Conservar el motivo de negocio aunque el SDK envuelva la excepción.
+            rechazo = exc
+            raise
+
+    try:
+        cluster = obtener_cluster()
+        clientes = obtener_coleccion("clientes")
+        productos = obtener_coleccion("productos")
+        pedidos = obtener_coleccion("pedidos")
+        cluster.transactions.run(transaccion)
+    except TransactionCommitAmbiguous as exc:
+        raise HTTPException(
+            503,
+            f"Confirmación incierta del pedido {pedido_id}. "
+            "Verifica su existencia antes de intentar crear otro pedido."
+        ) from exc
+    except TransactionExpired as exc:
+        raise HTTPException(503, "La transacción agotó el tiempo de espera") from exc
+    except TransactionFailed as exc:
+        if rechazo is not None:
+            raise rechazo from exc
+        if isinstance(exc.inner_cause, DocumentNotFoundException):
+            raise HTTPException(404, "Documento requerido no encontrado") from exc
+        if isinstance(exc.inner_cause, DocumentExistsException):
+            raise HTTPException(409, f"Ya existe: {clave_pedido}") from exc
+        raise HTTPException(503, "No fue posible completar la transacción del pedido") from exc
+    except CouchbaseException as exc:
+        raise HTTPException(503, "No fue posible realizar la operación en Couchbase") from exc
+
+    return doc_confirmado
 
 
 @app.patch("/pedidos/{pedido_id}/pago")

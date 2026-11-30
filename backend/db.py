@@ -15,7 +15,8 @@ COLECCIONES = frozenset({"clientes", "productos", "pedidos"})
 
 
 @lru_cache(maxsize=1)
-def obtener_scope():
+def obtener_cluster():
+    """Permite reutilizar el clúster y acceder a las transacciones."""
     usuario = os.environ["CB_USERNAME"]
     contrasena = os.environ["CB_PASSWORD"]
     conexion = os.getenv("CB_CONNSTR", "couchbase://127.0.0.1")
@@ -25,6 +26,12 @@ def obtener_scope():
         ClusterOptions(PasswordAuthenticator(usuario, contrasena)),
     )
     cluster.wait_until_ready(timedelta(seconds=10))
+    return cluster
+
+
+@lru_cache(maxsize=1)
+def obtener_scope():
+    cluster = obtener_cluster()
     bucket = cluster.bucket(os.getenv("CB_BUCKET", "ecommerce_db"))
     return bucket.scope(os.getenv("CB_SCOPE", "gestion_pedidos"))
 
