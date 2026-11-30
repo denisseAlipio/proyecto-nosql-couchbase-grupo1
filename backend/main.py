@@ -307,23 +307,30 @@ def crear_pedido(datos: PedidoEntrada):
     items = []
     total = Decimal("0")
     moneda = None
+    # Acumular cantidades por producto antes de validar el stock.
+    cantidades: dict[str, int] = {}
     for item in datos.items:
-        producto = obtener("productos", f"producto::{item.producto_id}")[0]
+        cantidades[item.producto_id] = (
+            cantidades.get(item.producto_id, 0) + item.cantidad
+        )
+
+    for producto_id, cantidad in cantidades.items():
+        producto = obtener("productos", f"producto::{producto_id}")[0]
         if not producto.get("activo", True):
-            raise HTTPException(400, f"Producto inactivo: {item.producto_id}")
-        if item.cantidad > int(producto.get("stock", 0)):
-            raise HTTPException(400, f"Stock insuficiente: {item.producto_id}")
+            raise HTTPException(400, f"Producto inactivo: {producto_id}")
+        if cantidad > int(producto.get("stock", 0)):
+            raise HTTPException(400, f"Stock insuficiente: {producto_id}")
         actual = producto.get("moneda", "PEN")
         if moneda and actual != moneda:
             raise HTTPException(400, "No se pueden mezclar monedas")
         moneda = actual
         precio = Decimal(str(producto["precio"]))
-        subtotal = precio * item.cantidad
+        subtotal = precio * cantidad
         total += subtotal
         items.append({
-            "producto_id": item.producto_id,
+            "producto_id": producto_id,
             "nombre": producto["nombre"],
-            "cantidad": item.cantidad,
+            "cantidad": cantidad,
             "precio_unitario": float(precio),
             "subtotal": float(subtotal),
         })
