@@ -216,6 +216,22 @@ def eliminar_producto(producto_id: str):
     return {"eliminado": producto_id}
 
 
+def normalizar_fecha(valor: str, campo: str) -> datetime:
+    try:
+        fecha = datetime.fromisoformat(valor)
+
+        if fecha.utcoffset() is None:
+            raise ValueError("Zona horaria requerida")
+
+        return fecha.astimezone(timezone.utc)
+
+    except (ValueError, OverflowError):
+        raise HTTPException(
+            status_code=400,
+            detail=f"{campo} debe ser una fecha ISO 8601 válida con zona horaria"
+        )
+
+
 @app.get("/pedidos")
 def listar_pedidos(
     cliente_id: str | None = None,
@@ -224,21 +240,57 @@ def listar_pedidos(
     fecha_hasta: str | None = None,
     limite: int = Query(20, ge=1, le=100),
 ):
+    desde = (
+        normalizar_fecha(fecha_desde, "fecha_desde")
+        if fecha_desde is not None else None
+    )
+
+    hasta = (
+        normalizar_fecha(fecha_hasta, "fecha_hasta")
+        if fecha_hasta is not None else None
+    )
+
+    if desde is not None and hasta is not None and desde > hasta:
+        raise HTTPException(
+            status_code=400,
+            detail="fecha_desde no puede ser posterior a fecha_hasta"
+        )
+
+    fecha_desde = desde.isoformat() if desde is not None else None
+    fecha_hasta = hasta.isoformat() if hasta is not None else None
+
     filtros = []
     params = {"limite": limite}
-    for campo, valor, parametro, operador in (
-        ("cliente_id", cliente_id, "cliente_id", "="),
-        ("estado_actual", estado, "estado", "="),
-        ("fecha_creacion", fecha_desde, "desde", ">="),
-        ("fecha_creacion", fecha_hasta, "hasta", "<="),
-    ):
-        if valor is not None:
-            filtros.append(f"p.{campo} {operador} ${parametro}")
-            params[parametro] = valor
+
+    if cliente_id is not None:
+        filtros.append("p.cliente_id = $cliente_id")
+        params["cliente_id"] = cliente_id
+
+    if estado is not None:
+        filtros.append("p.estado_actual = $estado")
+        params["estado"] = estado
+
+    if fecha_desde is not None:
+        filtros.append(
+            "STR_TO_MILLIS(p.fecha_creacion) >= STR_TO_MILLIS($desde)"
+        )
+        params["desde"] = fecha_desde
+
+    if fecha_hasta is not None:
+        filtros.append(
+            "STR_TO_MILLIS(p.fecha_creacion) <= STR_TO_MILLIS($hasta)"
+        )
+        params["hasta"] = fecha_hasta
+
     where = (" WHERE " + " AND ".join(filtros)) if filtros else ""
-    sql = ("SELECT p.pedido_id, p.cliente_id, p.fecha_creacion, "
-           "p.estado_actual, p.total, p.moneda FROM pedidos p"
-           + where + " ORDER BY p.fecha_creacion DESC LIMIT $limite")
+
+    sql = (
+        "SELECT p.pedido_id, p.cliente_id, p.fecha_creacion, "
+        "p.estado_actual, p.total, p.moneda FROM pedidos p"
+        + where
+        + " ORDER BY STR_TO_MILLIS(p.fecha_creacion) DESC LIMIT $limite"
+    )
+
     return buscar(sql, params)
 
 
