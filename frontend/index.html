@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>CommerceFlow | Gestión de pedidos</title>
+  <meta name="description" content="Dashboard de gestión de pedidos con FastAPI y Couchbase">
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar" aria-label="Navegación principal">
+      <div class="brand"><span class="brand-symbol">C</span><div><strong>CommerceFlow</strong><small>Grupo 1 · Couchbase</small></div></div>
+      <div class="nav-caption">ESPACIO DE TRABAJO</div>
+      <nav class="nav">
+        <button type="button" class="nav-item active" data-view="dashboard"><span aria-hidden="true">▦</span> Panel general</button>
+        <button type="button" class="nav-item" data-view="pedidos"><span aria-hidden="true">▤</span> Pedidos</button>
+        <button type="button" class="nav-item" data-view="clientes"><span aria-hidden="true">◉</span> Clientes</button>
+        <button type="button" class="nav-item" data-view="productos"><span aria-hidden="true">▧</span> Productos</button>
+      </nav>
+      <div class="sidebar-footer">
+        <div class="info-title">Entorno de demostración</div>
+        <p>Datos almacenados en Couchbase mediante una API REST en FastAPI.</p>
+        <span class="small-note">Operaciones de pago simuladas</span>
+      </div>
+    </aside>
+
+    <div class="workspace">
+      <header class="topbar">
+        <button class="mobile-brand" type="button" data-view="dashboard">CommerceFlow</button>
+        <div class="breadcrumb">Gestión comercial <span>/</span> <strong id="currentSection">Panel general</strong></div>
+        <div class="top-actions">
+          <span id="connectionStatus" class="connection"><span class="dot"></span> Conectando...</span>
+          <button type="button" class="btn btn-plain" id="refreshBtn">↻ Actualizar</button>
+        </div>
+      </header>
+
+      <main id="main">
+        <section class="page" data-panel="dashboard">
+          <div class="page-head">
+            <div><div class="eyebrow">RESUMEN OPERATIVO</div><h1>Panel de gestión</h1><p>Información de pedidos obtenida desde Couchbase en tiempo real.</p></div>
+            <button class="btn btn-primary" type="button" data-open="pedido">+ Nuevo pedido</button>
+          </div>
+          <div class="metrics">
+            <article class="metric"><span>Pedidos registrados</span><strong id="metricTotal">—</strong><small>Todos los estados</small></article>
+            <article class="metric"><span>Pendientes</span><strong id="metricPendientes">—</strong><small>Por procesar</small></article>
+            <article class="metric"><span>En tránsito</span><strong id="metricEnviados">—</strong><small>Estado enviado</small></article>
+            <article class="metric"><span>Entregados</span><strong id="metricEntregados">—</strong><small>Pedidos finalizados</small></article>
+          </div>
+          <div class="dashboard-grid">
+            <article class="panel"><div class="panel-head"><div><h2>Distribución por estado</h2><p>Conteos calculados por la API</p></div></div><div id="stateChart" class="state-chart"><p class="empty">Cargando estadísticas...</p></div></article>
+            <article class="panel how-it-works"><div class="panel-head"><div><h2>Flujo de pedidos</h2><p>Proceso documentado del proyecto</p></div></div><ol class="state-steps"><li>Pendiente</li><li>Pagado</li><li>Preparado</li><li>Enviado</li><li>Entregado</li></ol><p class="notice">Los pagos y couriers son simulados. El descuento automático del stock aún no está implementado.</p></article>
+          </div>
+          <article class="panel"><div class="panel-head"><div><h2>Pedidos recientes</h2><p>Los últimos registros devueltos por la API</p></div><button type="button" class="btn btn-plain" data-view="pedidos">Ver pedidos →</button></div><div class="table-wrap"><table><thead><tr><th>Pedido</th><th>Cliente</th><th>Fecha</th><th>Importe</th><th>Estado</th><th></th></tr></thead><tbody id="recentOrders"></tbody></table></div></article>
+        </section>
+
+        <section class="page" data-panel="pedidos" hidden>
+          <div class="page-head"><div><div class="eyebrow">OPERACIONES</div><h1>Gestión de pedidos</h1><p>Consulta órdenes, registra pagos y actualiza su seguimiento.</p></div><button type="button" class="btn btn-primary" data-open="pedido">+ Nuevo pedido</button></div>
+          <article class="panel"><form id="orderFilters" class="filters"><label>Cliente <input type="text" name="cliente_id" placeholder="Ej. CLI-001"></label><label>Estado <select name="estado"><option value="">Todos los estados</option><option value="pendiente">Pendiente</option><option value="pagado">Pagado</option><option value="preparado">Preparado</option><option value="enviado">Enviado</option><option value="entregado">Entregado</option></select></label><label>Desde <input type="date" name="fecha_desde"></label><label>Hasta <input type="date" name="fecha_hasta"></label><button class="btn btn-primary" type="submit">Filtrar</button><button class="btn btn-plain" id="clearFilters" type="button">Limpiar</button></form></article>
+          <article class="panel"><div class="panel-head"><div><h2>Listado de pedidos</h2><p>Se muestran como máximo 20 registros por consulta</p></div></div><div class="table-wrap"><table><thead><tr><th>Pedido</th><th>Cliente</th><th>Fecha</th><th>Importe</th><th>Estado</th><th></th></tr></thead><tbody id="allOrders"></tbody></table></div></article>
+        </section>
+
+        <section class="page" data-panel="clientes" hidden>
+          <div class="page-head"><div><div class="eyebrow">CATÁLOGOS</div><h1>Clientes</h1><p>Registro y administración de los compradores.</p></div><button type="button" class="btn btn-primary" data-open="cliente">+ Agregar cliente</button></div>
+          <article class="panel"><div class="panel-head"><div><h2>Clientes registrados</h2><p>Hasta 100 clientes por consulta</p></div></div><div class="table-wrap"><table><thead><tr><th>Identificador</th><th>Nombre</th><th>Correo</th><th>Teléfono</th><th>Estado</th><th>Acciones</th></tr></thead><tbody id="clientRows"></tbody></table></div></article>
+        </section>
+
+        <section class="page" data-panel="productos" hidden>
+          <div class="page-head"><div><div class="eyebrow">CATÁLOGOS</div><h1>Productos</h1><p>Control del catálogo y existencias referenciales.</p></div><button type="button" class="btn btn-primary" data-open="producto">+ Agregar producto</button></div>
+          <article class="panel"><div class="panel-head"><div><h2>Catálogo disponible</h2><p>Hasta 100 productos por consulta</p></div></div><div class="table-wrap"><table><thead><tr><th>Identificador</th><th>Producto</th><th>Precio</th><th>Stock</th><th>Estado</th><th>Acciones</th></tr></thead><tbody id="productRows"></tbody></table></div></article>
+        </section>
+      </main>
+      <footer class="page-footer">Proyecto NoSQL · Couchbase Community 7.6.1 · FastAPI · Grupo 1</footer>
+    </div>
+  </div>
+
+  <dialog id="editDialog" class="dialog">
+    <div class="dialog-head"><div><div class="eyebrow">GESTIÓN</div><h2 id="dialogTitle">Nuevo registro</h2></div><button type="button" class="icon-button" data-close="editDialog" aria-label="Cerrar">×</button></div>
+    <form id="editForm"><div id="dialogFields" class="form-body"></div><div class="dialog-actions"><button type="button" class="btn btn-plain" data-close="editDialog">Cancelar</button><button type="submit" class="btn btn-primary" id="saveButton">Guardar</button></div></form>
+  </dialog>
+
+  <dialog id="detailDialog" class="dialog dialog-wide">
+    <div class="dialog-head"><div><div class="eyebrow">SEGUIMIENTO</div><h2 id="detailTitle">Detalle del pedido</h2></div><button type="button" class="icon-button" data-close="detailDialog" aria-label="Cerrar">×</button></div>
+    <div id="detailContent" class="form-body"></div><div id="detailActions" class="dialog-actions"></div>
+  </dialog>
+
+  <div role="status" aria-live="polite" id="toast" class="toast" hidden></div>
+</body>
+</html>
