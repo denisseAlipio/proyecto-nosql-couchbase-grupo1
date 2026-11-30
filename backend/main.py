@@ -1,0 +1,363 @@
+"""API REST para el sistema de pedidos. Las claves siguen la convención del repositorio."""
+from datetime import datetime, timezone
+from decimal import Decimal
+from uuid import uuid4
+
+from couchbase.exceptions import (
+    CasMismatchException,
+    CouchbaseException,
+    DocumentExistsException,
+    DocumentNotFoundException,
+)
+from couchbase.options import QueryOptions
+from fastapi import FastAPI, HTTPException, Query
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel, Field
+
+from db import obtener_coleccion, obtener_scope
+
+app = FastAPI(
+    title="API Ecommerce Couchbase",
+    description="Gestión de clientes, productos, pedidos, pagos y envíos",
+    version="1.1.0",
+)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "http://localhost:5500",
+        "http://127.0.0.1:5500",
+        "http://localhost:3000",
+        "http://127.0.0.1:3000",
+    ],
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Content-Type"],
+)
+
+ESTADOS = ("pendiente", "pagado", "preparado", "enviado", "entregado")
+
+
+def ahora():
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def obtener(nombre: str, clave: str):
+    try:
+        resultado = obtener_coleccion(nombre).get(clave)
+        return resultado.content_as[dict], resultado.cas
+    except DocumentNotFoundException:
+        raise HTTPException(404, f"Documento no encontrado: {clave}")
+    except CouchbaseException:
+        raise HTTPException(503, "No fue posible leer Couchbase")
+
+
+def insertar(nombre: str, clave: str, documento: dict):
+    try:
+        obtener_coleccion(nombre).insert(clave, documento)
+    except DocumentExistsException:
+        raise HTTPException(409, f"Ya existe: {clave}")
+    except CouchbaseException:
+        raise HTTPException(503, "No fue posible guardar en Couchbase")
+    return documento
+
+
+def reemplazar(nombre: str, clave: str, documento: dict, cas: int):
+    try:
+        obtener_coleccion(nombre).replace(clave, documento, cas=cas)
+    except CasMismatchException:
+        raise HTTPException(409, "Documento modificado por otro usuario; actualiza y reintenta")
+    except DocumentNotFoundException:
+        raise HTTPException(404, f"Documento no encontrado: {clave}")
+    except CouchbaseException:
+        raise HTTPException(503, "No fue posible actualizar Couchbase")
+    return documento
+
+
+def buscar(sql: str, params: dict):
+    try:
+        return [fila for fila in obtener_scope().query(
+            sql, QueryOptions(named_parameters=params)
+        )]
+    except CouchbaseException:
+        raise HTTPException(
+            503, "Consulta SQL++ no disponible. Verifica el servicio Query y los índices."
+        )
+
+
+class ClienteEntrada(BaseModel):
+    nombre: str = Field(min_length=2, max_length=120)
+    email: str = Field(min_length=5, max_length=200)
+    telefono: str = ""
+    direccion: str = ""
+    activo: bool = True
+
+
+class ProductoEntrada(BaseModel):
+    nombre: str = Field(min_length=2, max_length=150)
+    categoria: str = "General"
+    descripcion: str = ""
+    precio: float = Field(ge=0)
+    stock: int = Field(ge=0)
+    moneda: str = "PEN"
+    activo: bool = True
+
+
+class ItemEntrada(BaseModel):
+    producto_id: str
+    cantidad: int = Field(gt=0)
+
+
+class PedidoEntrada(BaseModel):
+    cliente_id: str
+    items: list[ItemEntrada] = Field(min_length=1)
+    direccion_envio: str = ""
+
+
+class PagoEntrada(BaseModel):
+    metodo: str = Field(min_length=2)
+    transaccion_id: str = Field(min_length=2)
+
+
+class EnvioEntrada(BaseModel):
+    direccion: str = Field(min_length=2)
+    courier: str = Field(min_length=2)
+    tracking: str = Field(min_length=2)
+
+
+class EstadoEntrada(BaseModel):
+    estado: str
+
+
+@app.get("/")
+def inicio():
+    return {"mensaje": "API Ecommerce Couchbase funcionando", "version": "1.1.0"}
+
+
+@app.get("/salud")
+def salud():
+    return {"estado": "OK", "servicio": "FastAPI"}
+
+
+@app.get("/clientes")
+def listar_clientes(limite: int = Query(20, ge=1, le=100)):
+    return buscar("SELECT c.* FROM clientes c LIMIT $limite", {"limite": limite})
+
+
+@app.get("/clientes/{cliente_id}")
+def consultar_cliente(cliente_id: str):
+    return obtener("clientes", f"cliente::{cliente_id}")[0]
+
+
+@app.post("/clientes", status_code=201)
+def crear_cliente(datos: ClienteEntrada):
+    cliente_id = f"CLI-{uuid4().hex[:10].upper()}"
+    doc = {"tipo": "cliente", "cliente_id": cliente_id,
+           **datos.model_dump(), "fecha_registro": ahora()}
+    return insertar("clientes", f"cliente::{cliente_id}", doc)
+
+
+@app.put("/clientes/{cliente_id}")
+def actualizar_cliente(cliente_id: str, datos: ClienteEntrada):
+    clave = f"cliente::{cliente_id}"
+    doc, cas = obtener("clientes", clave)
+    doc.update(datos.model_dump())
+    return reemplazar("clientes", clave, doc, cas)
+
+
+@app.delete("/clientes/{cliente_id}")
+def eliminar_cliente(cliente_id: str):
+    clave = f"cliente::{cliente_id}"
+    # Las referencias de pedidos existentes no se eliminan en cascada.
+    _, cas = obtener("clientes", clave)
+    try:
+        obtener_coleccion("clientes").remove(clave, cas=cas)
+    except CasMismatchException:
+        raise HTTPException(409, "El cliente cambió; vuelve a intentarlo")
+    except CouchbaseException:
+        raise HTTPException(503, "No fue posible eliminar el cliente")
+    return {"eliminado": cliente_id}
+
+
+@app.get("/productos")
+def listar_productos(limite: int = Query(20, ge=1, le=100)):
+    return buscar("SELECT p.* FROM productos p LIMIT $limite", {"limite": limite})
+
+
+@app.get("/productos/{producto_id}")
+def consultar_producto(producto_id: str):
+    return obtener("productos", f"producto::{producto_id}")[0]
+
+
+@app.post("/productos", status_code=201)
+def crear_producto(datos: ProductoEntrada):
+    producto_id = f"PROD-{uuid4().hex[:10].upper()}"
+    doc = {"tipo": "producto", "producto_id": producto_id, **datos.model_dump()}
+    return insertar("productos", f"producto::{producto_id}", doc)
+
+
+@app.put("/productos/{producto_id}")
+def actualizar_producto(producto_id: str, datos: ProductoEntrada):
+    clave = f"producto::{producto_id}"
+    doc, cas = obtener("productos", clave)
+    doc.update(datos.model_dump())
+    return reemplazar("productos", clave, doc, cas)
+
+
+@app.delete("/productos/{producto_id}")
+def eliminar_producto(producto_id: str):
+    clave = f"producto::{producto_id}"
+    _, cas = obtener("productos", clave)
+    try:
+        obtener_coleccion("productos").remove(clave, cas=cas)
+    except CasMismatchException:
+        raise HTTPException(409, "El producto cambió; vuelve a intentarlo")
+    except CouchbaseException:
+        raise HTTPException(503, "No fue posible eliminar el producto")
+    return {"eliminado": producto_id}
+
+
+@app.get("/pedidos")
+def listar_pedidos(
+    cliente_id: str | None = None,
+    estado: str | None = None,
+    fecha_desde: str | None = None,
+    fecha_hasta: str | None = None,
+    limite: int = Query(20, ge=1, le=100),
+):
+    filtros = []
+    params = {"limite": limite}
+    for campo, valor, parametro, operador in (
+        ("cliente_id", cliente_id, "cliente_id", "="),
+        ("estado_actual", estado, "estado", "="),
+        ("fecha_creacion", fecha_desde, "desde", ">="),
+        ("fecha_creacion", fecha_hasta, "hasta", "<="),
+    ):
+        if valor is not None:
+            filtros.append(f"p.{campo} {operador} ${parametro}")
+            params[parametro] = valor
+    where = (" WHERE " + " AND ".join(filtros)) if filtros else ""
+    sql = ("SELECT p.pedido_id, p.cliente_id, p.fecha_creacion, "
+           "p.estado_actual, p.total, p.moneda FROM pedidos p"
+           + where + " ORDER BY p.fecha_creacion DESC LIMIT $limite")
+    return buscar(sql, params)
+
+
+@app.get("/pedidos/{pedido_id}")
+def consultar_pedido(pedido_id: str):
+    return obtener("pedidos", f"pedido::{pedido_id}")[0]
+
+
+@app.post("/pedidos", status_code=201)
+def crear_pedido(datos: PedidoEntrada):
+    cliente = obtener("clientes", f"cliente::{datos.cliente_id}")[0]
+    if not cliente.get("activo", True):
+        raise HTTPException(400, "El cliente está inactivo")
+    items = []
+    total = Decimal("0")
+    moneda = None
+    for item in datos.items:
+        producto = obtener("productos", f"producto::{item.producto_id}")[0]
+        if not producto.get("activo", True):
+            raise HTTPException(400, f"Producto inactivo: {item.producto_id}")
+        if item.cantidad > int(producto.get("stock", 0)):
+            raise HTTPException(400, f"Stock insuficiente: {item.producto_id}")
+        actual = producto.get("moneda", "PEN")
+        if moneda and actual != moneda:
+            raise HTTPException(400, "No se pueden mezclar monedas")
+        moneda = actual
+        precio = Decimal(str(producto["precio"]))
+        subtotal = precio * item.cantidad
+        total += subtotal
+        items.append({
+            "producto_id": item.producto_id,
+            "nombre": producto["nombre"],
+            "cantidad": item.cantidad,
+            "precio_unitario": float(precio),
+            "subtotal": float(subtotal),
+        })
+    pedido_id = f"ORD-{uuid4().hex[:12].upper()}"
+    fecha = ahora()
+    doc = {
+        "tipo": "pedido", "pedido_id": pedido_id,
+        "cliente_id": datos.cliente_id,
+        "cliente_resumen": {
+            "nombre": cliente.get("nombre"),
+            "email": cliente.get("email"),
+        },
+        "fecha_creacion": fecha,
+        "estado_actual": "pendiente",
+        "items": items,
+        "total": float(total),
+        "moneda": moneda or "PEN",
+        "pago": {"metodo": None, "transaccion_id": None,
+                 "estado": "pendiente", "fecha": None},
+        "envio": {"direccion": datos.direccion_envio or cliente.get("direccion", ""),
+                  "courier": None, "tracking": None, "estado": "pendiente"},
+        "historial_estados": [{"estado": "pendiente", "fecha": fecha}],
+    }
+    # Prototipo: se verifica stock disponible, pero aún no se descuenta ni reserva.
+    return insertar("pedidos", f"pedido::{pedido_id}", doc)
+
+
+@app.patch("/pedidos/{pedido_id}/pago")
+def registrar_pago(pedido_id: str, datos: PagoEntrada):
+    clave = f"pedido::{pedido_id}"
+    doc, cas = obtener("pedidos", clave)
+    if doc.get("estado_actual") != "pendiente":
+        raise HTTPException(409, "Solo se puede pagar un pedido pendiente")
+    fecha = ahora()
+    doc["pago"] = {"metodo": datos.metodo, "transaccion_id": datos.transaccion_id,
+                   "estado": "pagado", "fecha": fecha}
+    doc["estado_actual"] = "pagado"
+    doc.setdefault("historial_estados", []).append({"estado": "pagado", "fecha": fecha})
+    return reemplazar("pedidos", clave, doc, cas)
+
+
+@app.patch("/pedidos/{pedido_id}/envio")
+def registrar_envio(pedido_id: str, datos: EnvioEntrada):
+    clave = f"pedido::{pedido_id}"
+    doc, cas = obtener("pedidos", clave)
+    if doc.get("estado_actual") == "entregado":
+        raise HTTPException(409, "No se puede cambiar el envío de un pedido entregado")
+    doc["envio"] = {
+        **doc.get("envio", {}),
+        **datos.model_dump(),
+    }
+    return reemplazar("pedidos", clave, doc, cas)
+
+
+@app.patch("/pedidos/{pedido_id}/estado")
+def cambiar_estado(pedido_id: str, datos: EstadoEntrada):
+    clave = f"pedido::{pedido_id}"
+    doc, cas = obtener("pedidos", clave)
+    actual = doc.get("estado_actual")
+    if datos.estado not in ESTADOS or actual not in ESTADOS:
+        raise HTTPException(400, "Estado no permitido")
+    if actual == "pendiente":
+        raise HTTPException(409, "Registra el pago mediante /pago antes de avanzar")
+    if ESTADOS.index(datos.estado) != ESTADOS.index(actual) + 1:
+        raise HTTPException(409, f"Transición no permitida: {actual} -> {datos.estado}")
+    if datos.estado == "enviado":
+        envio = doc.get("envio") or {}
+        if not envio.get("courier") or not envio.get("tracking"):
+            raise HTTPException(400, "Registra courier y tracking antes de enviar")
+        envio["estado"] = "enviado"
+        doc["envio"] = envio
+    if datos.estado == "entregado":
+        doc.setdefault("envio", {})["estado"] = "entregado"
+    fecha = ahora()
+    doc["estado_actual"] = datos.estado
+    doc.setdefault("historial_estados", []).append(
+        {"estado": datos.estado, "fecha": fecha}
+    )
+    return reemplazar("pedidos", clave, doc, cas)
+
+
+@app.get("/dashboard/resumen")
+def resumen():
+    sql = ("SELECT p.estado_actual AS estado, COUNT(1) AS cantidad "
+           "FROM pedidos p GROUP BY p.estado_actual")
+    filas = buscar(sql, {})
+    return {"pedidos_por_estado": {
+        f["estado"]: f["cantidad"] for f in filas if f.get("estado")
+    }}
