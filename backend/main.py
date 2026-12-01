@@ -180,12 +180,30 @@ async def error_validacion(_request, exc: RequestValidationError):
     return JSONResponse(status_code=422, content={"detail": errores})
 
 
+class ErrorHTTP(BaseModel):
+    """Formato de las respuestas de error HTTPException del backend."""
+    detail: str
+
+
+def respuestas_error(descripciones: dict[int, str]) -> dict:
+    """Declara errores existentes en OpenAPI sin cambiar su tratamiento."""
+    return {
+        codigo: {"model": ErrorHTTP, "description": descripcion}
+        for codigo, descripcion in descripciones.items()
+    }
+
+
 @app.get("/")
 def inicio():
     return {"mensaje": "API Ecommerce Couchbase funcionando", "version": "1.1.0"}
 
 
-@app.get("/salud")
+@app.get(
+    "/salud",
+    responses=respuestas_error({
+        503: "Couchbase o servicio Query no disponible.",
+    }),
+)
 def salud():
     """Comprueba las colecciones KV y la disponibilidad del servicio Query."""
     try:
@@ -205,7 +223,12 @@ def salud():
     return {"estado": "OK", "servicio": "FastAPI", "couchbase": "OK"}
 
 
-@app.get("/clientes")
+@app.get(
+    "/clientes",
+    responses=respuestas_error({
+        503: "Consulta SQL++ no disponible.",
+    }),
+)
 def listar_clientes(
     limite: int = Query(20, ge=1, le=100),
     desplazamiento: int = Query(0, ge=0),
@@ -217,12 +240,24 @@ def listar_clientes(
     )
 
 
-@app.get("/clientes/{cliente_id}")
+@app.get(
+    "/clientes/{cliente_id}",
+    responses=respuestas_error({
+        404: "Cliente no encontrado.",
+        503: "No fue posible leer Couchbase.",
+    }),
+)
 def consultar_cliente(cliente_id: str):
     return obtener("clientes", f"cliente::{cliente_id}")[0]
 
 
-@app.post("/clientes", status_code=201)
+@app.post(
+    "/clientes", status_code=201,
+    responses=respuestas_error({
+        409: "El identificador del cliente ya existe.",
+        503: "No fue posible guardar el cliente.",
+    }),
+)
 def crear_cliente(datos: ClienteEntrada):
     cliente_id = f"CLI-{uuid4().hex[:10].upper()}"
     doc = {"tipo": "cliente", "cliente_id": cliente_id,
@@ -230,7 +265,14 @@ def crear_cliente(datos: ClienteEntrada):
     return insertar("clientes", f"cliente::{cliente_id}", doc)
 
 
-@app.put("/clientes/{cliente_id}")
+@app.put(
+    "/clientes/{cliente_id}",
+    responses=respuestas_error({
+        404: "Cliente no encontrado.",
+        409: "El cliente fue modificado concurrentemente.",
+        503: "No fue posible leer o actualizar el cliente.",
+    }),
+)
 def actualizar_cliente(cliente_id: str, datos: ClienteEntrada):
     clave = f"cliente::{cliente_id}"
     doc, cas = obtener("clientes", clave)
@@ -238,7 +280,14 @@ def actualizar_cliente(cliente_id: str, datos: ClienteEntrada):
     return reemplazar("clientes", clave, doc, cas)
 
 
-@app.delete("/clientes/{cliente_id}")
+@app.delete(
+    "/clientes/{cliente_id}",
+    responses=respuestas_error({
+        404: "Cliente no encontrado.",
+        409: "El cliente fue modificado concurrentemente.",
+        503: "No fue posible leer o eliminar el cliente.",
+    }),
+)
 def eliminar_cliente(cliente_id: str):
     clave = f"cliente::{cliente_id}"
     # Las referencias de pedidos existentes no se eliminan en cascada.
@@ -257,7 +306,12 @@ def producto_con_version(doc: dict):
     return {**doc, "version": doc.get("version", 0)}
 
 
-@app.get("/productos")
+@app.get(
+    "/productos",
+    responses=respuestas_error({
+        503: "Consulta SQL++ no disponible.",
+    }),
+)
 def listar_productos(
     limite: int = Query(20, ge=1, le=100),
     desplazamiento: int = Query(0, ge=0),
@@ -269,12 +323,24 @@ def listar_productos(
     )]
 
 
-@app.get("/productos/{producto_id}")
+@app.get(
+    "/productos/{producto_id}",
+    responses=respuestas_error({
+        404: "Producto no encontrado.",
+        503: "No fue posible leer Couchbase.",
+    }),
+)
 def consultar_producto(producto_id: str):
     return producto_con_version(obtener("productos", f"producto::{producto_id}")[0])
 
 
-@app.post("/productos", status_code=201)
+@app.post(
+    "/productos", status_code=201,
+    responses=respuestas_error({
+        409: "El identificador del producto ya existe.",
+        503: "No fue posible guardar el producto.",
+    }),
+)
 def crear_producto(datos: ProductoEntrada):
     producto_id = f"PROD-{uuid4().hex[:10].upper()}"
     doc = {"tipo": "producto", "producto_id": producto_id,
@@ -333,12 +399,26 @@ def mutar_producto(producto_id: str, version: int, cambios: dict | None):
     return respuesta
 
 
-@app.put("/productos/{producto_id}")
+@app.put(
+    "/productos/{producto_id}",
+    responses=respuestas_error({
+        404: "Producto no encontrado.",
+        409: "La versión del producto ya no coincide.",
+        503: "Transacción no disponible, expirada o de confirmación incierta; consulta el producto antes de reintentar.",
+    }),
+)
 def actualizar_producto(producto_id: str, datos: ProductoActualizacion):
     return mutar_producto(producto_id, datos.version, datos.model_dump(exclude={"version"}))
 
 
-@app.delete("/productos/{producto_id}")
+@app.delete(
+    "/productos/{producto_id}",
+    responses=respuestas_error({
+        404: "Producto no encontrado.",
+        409: "La versión del producto ya no coincide.",
+        503: "Transacción no disponible, expirada o de confirmación incierta; consulta el producto antes de reintentar.",
+    }),
+)
 def eliminar_producto(producto_id: str, version: int = Query(..., ge=0)):
     return mutar_producto(producto_id, version, None)
 
@@ -359,7 +439,13 @@ def normalizar_fecha(valor: str, campo: str) -> datetime:
         )
 
 
-@app.get("/pedidos")
+@app.get(
+    "/pedidos",
+    responses=respuestas_error({
+        400: "Fecha inválida, sin zona horaria o intervalo invertido.",
+        503: "Consulta SQL++ no disponible.",
+    }),
+)
 def listar_pedidos(
     cliente_id: str | None = None,
     estado: str | None = None,
@@ -423,12 +509,26 @@ def listar_pedidos(
     return buscar(sql, params)
 
 
-@app.get("/pedidos/{pedido_id}")
+@app.get(
+    "/pedidos/{pedido_id}",
+    responses=respuestas_error({
+        404: "Pedido no encontrado.",
+        503: "No fue posible leer Couchbase.",
+    }),
+)
 def consultar_pedido(pedido_id: str):
     return obtener("pedidos", f"pedido::{pedido_id}")[0]
 
 
-@app.post("/pedidos", status_code=201)
+@app.post(
+    "/pedidos", status_code=201,
+    responses=respuestas_error({
+        400: "Cliente o producto inactivo, stock insuficiente o monedas incompatibles.",
+        404: "Cliente o producto requerido no encontrado.",
+        409: "El identificador del pedido ya existe.",
+        503: "Transacción no disponible, expirada o de confirmación incierta; verifica el pedido antes de reintentar.",
+    }),
+)
 def crear_pedido(datos: PedidoEntrada):
     # Consolidar cantidades antes de iniciar la transacción (ERR-002).
     cantidades: dict[str, int] = {}
@@ -547,7 +647,14 @@ def crear_pedido(datos: PedidoEntrada):
     return doc_confirmado
 
 
-@app.patch("/pedidos/{pedido_id}/pago")
+@app.patch(
+    "/pedidos/{pedido_id}/pago",
+    responses=respuestas_error({
+        404: "Pedido no encontrado.",
+        409: "El pedido no está pendiente o fue modificado concurrentemente.",
+        503: "No fue posible leer o actualizar el pedido.",
+    }),
+)
 def registrar_pago(pedido_id: str, datos: PagoEntrada):
     clave = f"pedido::{pedido_id}"
     doc, cas = obtener("pedidos", clave)
@@ -561,7 +668,14 @@ def registrar_pago(pedido_id: str, datos: PagoEntrada):
     return reemplazar("pedidos", clave, doc, cas)
 
 
-@app.patch("/pedidos/{pedido_id}/envio")
+@app.patch(
+    "/pedidos/{pedido_id}/envio",
+    responses=respuestas_error({
+        404: "Pedido no encontrado.",
+        409: "El pedido está entregado o fue modificado concurrentemente.",
+        503: "No fue posible leer o actualizar el pedido.",
+    }),
+)
 def registrar_envio(pedido_id: str, datos: EnvioEntrada):
     clave = f"pedido::{pedido_id}"
     doc, cas = obtener("pedidos", clave)
@@ -574,7 +688,15 @@ def registrar_envio(pedido_id: str, datos: EnvioEntrada):
     return reemplazar("pedidos", clave, doc, cas)
 
 
-@app.patch("/pedidos/{pedido_id}/estado")
+@app.patch(
+    "/pedidos/{pedido_id}/estado",
+    responses=respuestas_error({
+        400: "Estado no permitido o faltan courier y tracking para enviar.",
+        404: "Pedido no encontrado.",
+        409: "Transición no permitida o modificación concurrente.",
+        503: "No fue posible leer o actualizar el pedido.",
+    }),
+)
 def cambiar_estado(pedido_id: str, datos: EstadoEntrada):
     clave = f"pedido::{pedido_id}"
     doc, cas = obtener("pedidos", clave)
@@ -601,7 +723,12 @@ def cambiar_estado(pedido_id: str, datos: EstadoEntrada):
     return reemplazar("pedidos", clave, doc, cas)
 
 
-@app.get("/dashboard/resumen")
+@app.get(
+    "/dashboard/resumen",
+    responses=respuestas_error({
+        503: "Consulta SQL++ no disponible.",
+    }),
+)
 def resumen():
     sql = ("SELECT p.estado_actual AS estado, COUNT(1) AS cantidad "
            "FROM pedidos p GROUP BY p.estado_actual")
