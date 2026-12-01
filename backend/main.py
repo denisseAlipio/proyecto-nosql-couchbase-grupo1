@@ -1,6 +1,8 @@
 """API REST para el sistema de pedidos. Las claves siguen la convención del repositorio."""
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
+import re
+from typing import Literal
 from uuid import uuid4
 
 from couchbase.exceptions import (
@@ -15,7 +17,9 @@ from couchbase.exceptions import (
 from couchbase.options import QueryOptions
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, Field
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 from db import obtener_cluster, obtener_coleccion, obtener_scope
 
@@ -87,52 +91,89 @@ def buscar(sql: str, params: dict):
         )
 
 
-class ClienteEntrada(BaseModel):
+class EntradaBase(BaseModel):
+    """Normaliza texto y evita aceptar campos desconocidos o tipos coercionados."""
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid", strict=True)
+
+
+# Enteros que pueden representarse exactamente también en JavaScript.
+MAX_ENTERO_SEGURO = 2**53 - 1
+
+
+class ClienteEntrada(EntradaBase):
     nombre: str = Field(min_length=2, max_length=120)
-    email: str = Field(min_length=5, max_length=200)
-    telefono: str = ""
-    direccion: str = ""
+    email: EmailStr = Field(max_length=200)
+    telefono: str = Field(default="", max_length=40)
+    direccion: str = Field(default="", max_length=300)
     activo: bool = True
 
+    @field_validator("telefono")
+    @classmethod
+    def validar_telefono(cls, valor: str) -> str:
+        if valor and (
+            not re.fullmatch(r"\+?[0-9(). -]+", valor)
+            or not 5 <= sum(c.isascii() and c.isdigit() for c in valor) <= 15
+        ):
+            raise ValueError("Teléfono inválido: usa entre 5 y 15 dígitos y separadores habituales")
+        return valor
 
-class ProductoEntrada(BaseModel):
+
+class ProductoEntrada(EntradaBase):
     nombre: str = Field(min_length=2, max_length=150)
-    categoria: str = "General"
-    descripcion: str = ""
-    precio: float = Field(ge=0)
-    stock: int = Field(ge=0)
-    moneda: str = "PEN"
+    categoria: str = Field(default="General", min_length=1, max_length=100)
+    descripcion: str = Field(default="", max_length=1000)
+    # Límite amplio del prototipo para mantener subtotales finitos.
+    precio: float = Field(ge=0, le=1_000_000_000_000, allow_inf_nan=False)
+    stock: int = Field(ge=0, le=MAX_ENTERO_SEGURO)
+    moneda: Literal["PEN", "USD", "EUR"] = "PEN"
     activo: bool = True
+
+    @field_validator("moneda", mode="before")
+    @classmethod
+    def normalizar_moneda(cls, valor):
+        return valor.strip().upper() if isinstance(valor, str) else valor
 
 
 class ProductoActualizacion(ProductoEntrada):
     version: int = Field(ge=0, strict=True)
 
 
-class ItemEntrada(BaseModel):
-    producto_id: str
-    cantidad: int = Field(gt=0)
+class ItemEntrada(EntradaBase):
+    producto_id: str = Field(min_length=1, max_length=100)
+    cantidad: int = Field(gt=0, le=MAX_ENTERO_SEGURO)
 
 
-class PedidoEntrada(BaseModel):
-    cliente_id: str
+class PedidoEntrada(EntradaBase):
+    cliente_id: str = Field(min_length=1, max_length=100)
     items: list[ItemEntrada] = Field(min_length=1)
-    direccion_envio: str = ""
+    direccion_envio: str = Field(default="", max_length=300)
 
 
-class PagoEntrada(BaseModel):
-    metodo: str = Field(min_length=2)
-    transaccion_id: str = Field(min_length=2)
+class PagoEntrada(EntradaBase):
+    metodo: str = Field(min_length=2, max_length=80)
+    transaccion_id: str = Field(min_length=2, max_length=150)
 
 
-class EnvioEntrada(BaseModel):
-    direccion: str = Field(min_length=2)
-    courier: str = Field(min_length=2)
-    tracking: str = Field(min_length=2)
+class EnvioEntrada(EntradaBase):
+    direccion: str = Field(min_length=2, max_length=300)
+    courier: str = Field(min_length=2, max_length=120)
+    tracking: str = Field(min_length=2, max_length=150)
 
 
-class EstadoEntrada(BaseModel):
-    estado: str
+class EstadoEntrada(EntradaBase):
+    # El endpoint conserva su validación de estados y transiciones (400/409).
+    estado: str = Field(min_length=1, max_length=40)
+
+
+@app.exception_handler(RequestValidationError)
+async def error_validacion(_request, exc: RequestValidationError):
+    # No devolver valores de entrada (pueden contener NaN/Infinity o datos privados).
+    # Se conserva el formato detail que utiliza CommerceFlow.
+    errores = [
+        {"loc": list(error["loc"]), "msg": error["msg"], "type": error["type"]}
+        for error in exc.errors()
+    ]
+    return JSONResponse(status_code=422, content={"detail": errores})
 
 
 @app.get("/")
