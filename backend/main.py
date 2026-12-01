@@ -161,8 +161,15 @@ def salud():
 
 
 @app.get("/clientes")
-def listar_clientes(limite: int = Query(20, ge=1, le=100)):
-    return buscar("SELECT c.* FROM clientes c LIMIT $limite", {"limite": limite})
+def listar_clientes(
+    limite: int = Query(20, ge=1, le=100),
+    desplazamiento: int = Query(0, ge=0),
+):
+    return buscar(
+        "SELECT c.* FROM clientes c ORDER BY c.cliente_id ASC "
+        "LIMIT $limite OFFSET $desplazamiento",
+        {"limite": limite, "desplazamiento": desplazamiento},
+    )
 
 
 @app.get("/clientes/{cliente_id}")
@@ -206,9 +213,14 @@ def producto_con_version(doc: dict):
 
 
 @app.get("/productos")
-def listar_productos(limite: int = Query(20, ge=1, le=100)):
+def listar_productos(
+    limite: int = Query(20, ge=1, le=100),
+    desplazamiento: int = Query(0, ge=0),
+):
     return [producto_con_version(p) for p in buscar(
-        "SELECT p.* FROM productos p LIMIT $limite", {"limite": limite}
+        "SELECT p.* FROM productos p ORDER BY p.producto_id ASC "
+        "LIMIT $limite OFFSET $desplazamiento",
+        {"limite": limite, "desplazamiento": desplazamiento},
     )]
 
 
@@ -309,6 +321,7 @@ def listar_pedidos(
     fecha_desde: str | None = None,
     fecha_hasta: str | None = None,
     limite: int = Query(20, ge=1, le=100),
+    desplazamiento: int = Query(0, ge=0),
 ):
     desde = (
         normalizar_fecha(fecha_desde, "fecha_desde")
@@ -330,7 +343,7 @@ def listar_pedidos(
     fecha_hasta = hasta.isoformat() if hasta is not None else None
 
     filtros = []
-    params = {"limite": limite}
+    params = {"limite": limite, "desplazamiento": desplazamiento}
 
     if cliente_id is not None:
         filtros.append("p.cliente_id = $cliente_id")
@@ -358,7 +371,8 @@ def listar_pedidos(
         "SELECT p.pedido_id, p.cliente_id, p.fecha_creacion, "
         "p.estado_actual, p.total, p.moneda FROM pedidos p"
         + where
-        + " ORDER BY STR_TO_MILLIS(p.fecha_creacion) DESC LIMIT $limite"
+        + " ORDER BY STR_TO_MILLIS(p.fecha_creacion) DESC, p.pedido_id DESC"
+        + " LIMIT $limite OFFSET $desplazamiento"
     )
 
     return buscar(sql, params)
