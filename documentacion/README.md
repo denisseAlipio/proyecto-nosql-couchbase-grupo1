@@ -1,12 +1,17 @@
-# Evidencias del proyecto
+# Documentación y evidencias — CommerceFlow
 
-Guardar aquí capturas que no expongan contraseñas, tokens o datos reales de personas.
+## Guías
 
-Capturas sugeridas:
-- Docker Desktop / `docker ps`: contenedor `couchbase-grupo1` en estado `Up`.
-- Web Console: clúster local con Data, Index y Query.
-- Bucket `ecommerce_db` y Scope `gestion_pedidos`, con sus tres colecciones.
-- Documentos JSON insertados y consultas SQL++ con resultados verificables.
-- Posteriormente: índices GSI, EXPLAIN, pruebas de rendimiento y replicación.
+- [Guía de instalación y actualización](GUIA_ACTUALIZACION.md): escenarios con uno o dos nodos, instalación nueva y comprobaciones.
+- [Replicación Couchbase](replicacion_couchbase.md): arquitectura, configuración y alcance de las pruebas.
+- [Índices GSI](commerceflow_indices_gsi.sql): definiciones SQL++.
+- [Resultados experimentales](resultados_experimentales/README.md): metodología y cinco archivos JSON de planes, rendimiento y consistencia.
+- [OBS-001: fechas sintéticas](OBS-001_fechas_sinteticas.md): limitación conocida del generador y preservación de datos.
 
-No se incluyeron capturas automáticamente: deben seleccionarse y agregarse desde el equipo.
+## Evidencias
+
+Las capturas incorporadas al repositorio documentan el entorno de integración: contenedores, colecciones, consultas, mejoras funcionales, GSI, planes, rendimiento, consistencia y replicación. Consultar las capturas y los commits correspondientes; no se necesitan repetir en cada equipo si solo se desea actualizar el código.
+
+Para nuevas evidencias, conservar capturas legibles, indicar operación, resultado y fecha; no exponer credenciales ni datos personales reales. Distinguir resultados observados de instrucciones propuestas.
+
+La restauración del respaldo y el despliegue Compose desde cero siguen sin prueba real. No presentar recuperación explícita desde réplica como failover automático ni como alta disponibilidad completa.

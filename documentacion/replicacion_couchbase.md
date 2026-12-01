@@ -13,6 +13,8 @@ Query del nodo 1: 127.0.0.1:8093. Red compartida: default del proyecto Compose. 
 
 ## 2. Instalación existente (equipo de integración)
 
+Si tu equipo todavía tiene un solo nodo, sigue primero la [guía de actualización](GUIA_ACTUALIZACION.md#2-actualizar-una-instalación-existente). No uses las instrucciones de instalación nueva para migrar un clúster existente.
+
 El nodo 1 fue creado por Compose y el nodo 2 por `docker run`. El archivo actualizado describe ambos contenedores, pero **no adopta automáticamente el segundo contenedor en Compose**. No ejecutar `docker compose up`, `down`, `down -v`, ni eliminar/recrear contenedores o volúmenes para aplicar este archivo. No cambiar el nombre del proyecto Compose. Los nombres observados de los volúmenes son `proyecto-nosql-couchbase-grupo1_couchbase_grupo1_data` y `couchbase_grupo1_nodo2_data`.
 
 Para comprobar la definición sin aplicar cambios, desde la raíz del repositorio:
@@ -26,6 +28,8 @@ docker ps --filter name=couchbase-grupo1
 Si ambos contenedores ya existen, administrar su inicio/parada mediante Docker Desktop o `docker start` / `docker stop` con sus nombres reales. Antes de detener, cerrar FastAPI y evitar operaciones activas. Antes de iniciar FastAPI, verificar que los dos nodos estén saludables y la replicación sincronizada. No ejecutar otra carga de datos ni volver a crear los índices existentes.
 
 ## 3. Instalación nueva (solo en entorno limpio)
+
+Procedimiento propuesto, no validado de principio a fin desde cero. La [guía general](GUIA_ACTUALIZACION.md#3-instalación-desde-cero) detalla la carga inicial y las comprobaciones.
 
 1. Comprobar que no existan contenedores, volúmenes ni puertos de una instalación anterior. Desde la raíz ejecutar `docker compose config --quiet` y `docker compose up -d`. Esta instrucción **no aplica al equipo de integración**. Los puertos originales del nodo 1 se conservan publicados en todas las interfaces; usar solo en un entorno de desarrollo protegido por firewall, sin exponerlo a Internet. Nodo 2 limitado a localhost.
 2. Inicializar únicamente el nodo 1 en http://127.0.0.1:8091, crear el clúster Couchbase-Grupo1, habilitar Data, Query e Index, configurar las cuotas indicadas y una contraseña local. Crear el bucket y las colecciones de la sección 1; inicialmente puede mantenerse 0 réplicas. No inicializar el nodo 2 como clúster independiente.

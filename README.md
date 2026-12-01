@@ -1,51 +1,64 @@
-# Proyecto NoSQL Grupo 1 — Gestión de Pedidos (Couchbase)
+# CommerceFlow — Gestión de pedidos NoSQL (Grupo 1)
 
-Proyecto universitario: sistema administrativo de pedidos y transacciones para comercio electrónico, con **Couchbase Server Community 7.6.1** como motor documental / clave-valor.
+Proyecto universitario de Sistema de Gestión de Bases de Datos. Sistema de pedidos para comercio electrónico con Couchbase Server Community 7.6.1, FastAPI (Python 3.12) y frontend HTML, CSS y JavaScript.
 
-## Avance verificado en la laptop de desarrollo:
-- Docker Desktop ejecuta un contenedor `couchbase-grupo1` con Couchbase Server 7.6.1.
-- Se configuró un clúster local de **1 nodo** con servicios Data, Index y Query.
-- Bucket `ecommerce_db` (256 MiB; **réplicas deshabilitadas temporalmente**).
-- Scope `gestion_pedidos` y colecciones `clientes`, `productos`, `pedidos`.
-- Se introdujeron manualmente 4 documentos de prueba: 1 cliente, 2 productos y 1 pedido.
-- La consulta SQL++ mediante `USE KEYS` se documenta como ejercicio; la validación detallada de los filtros e índices está **pendiente**.
+## Inicio rápido: elige tu situación
 
-> IMPORTANTE: este repositorio guarda **archivos para reproducir** el avance; NO contiene la base de datos real, los volúmenes Docker ni un backup del clúster. Los JSON se reconstruyeron a partir de los datos usados en la sesión de trabajo, no son una exportación directa de Couchbase.
+| Situación | Instrucciones |
+|---|---|
+| Ya tienes el proyecto instalado | [Actualizar sin perder datos](documentacion/GUIA_ACTUALIZACION.md#2-actualizar-una-instalación-existente) |
+| Instalación nueva | [Instalar desde cero](documentacion/GUIA_ACTUALIZACION.md#3-instalación-desde-cero) |
+| Solo ejecutar la aplicación | [Backend](backend/README.md) y [frontend](frontend/README.md) |
+| Reproducir pruebas | [Scripts](scripts/README.md) y [resultados](documentacion/resultados_experimentales/README.md) |
+
+**No ejecutar `docker compose up` o `down` sobre una instalación existente sin revisar la topología.** No eliminar contenedores ni volúmenes. Git no descarga bases de datos, índices instalados ni configuraciones internas de Couchbase. No copiar `.env` encima de uno existente.
+
+## Arquitectura y avance de la fase 2
+
+```text
+Navegador :5500 --> FastAPI :8000 --> Couchbase
+                                      |-- Nodo 1: Data, Query, Index
+                                      |-- Nodo 2: Data (misma red Docker)
+```
+
+- Bucket `ecommerce_db`, scope `gestion_pedidos`, colecciones `clientes`, `productos`, `pedidos`.
+- Nodo 1: administración 8091, KV 11210, Query 8093. Nodo 2: administración 9091, KV 21210.
+- Una réplica por vBucket en la instalación de integración; dos nodos en el mismo equipo.
+- CRUD de clientes y productos, pedidos con múltiples ítems, pagos y envíos simulados, estados pendiente, pagado, preparado, enviado y entregado.
+- Descuento de stock transaccional, control de concurrencia, validación de entradas, filtros cronológicos, paginación y consultas SQL++ con REQUEST_PLUS.
+- Cuatro GSI para pedidos, pruebas de rendimiento, consistencia y recuperación explícita desde réplica.
+- Swagger: http://127.0.0.1:8000/docs; frontend: http://127.0.0.1:5500.
+
+## Resultados del equipo de integración
+
+| Indicador | Resultado observado |
+|---|---|
+| Datos de negocio | 100 clientes, 2 productos, 100 001 pedidos |
+| Consultas medidas | 6; 10 mediciones por consulta y escenario |
+| Media sin / con GSI | 1225.973 / 44.062 ms |
+| Reducción de la media | 96.41 % |
+| Lecturas inmediatas correctas (REQUEST_PLUS / NOT_BOUNDED) | 30/30 y 0/30 en el ensayo realizado |
+| Documentos temporales con réplica idéntica | 4/4 |
+| Regresión final HTTP | 12/12 |
+
+Estos resultados corresponden al entorno de integración, no garantizan los mismos tiempos o conteos en otros equipos. No hay pruebas de carga concurrente a gran escala. El repositorio no contiene la base de datos real ni un respaldo completo del clúster.
 
 ## Organización
-- `datos/`: documentos JSON de ejemplo y sus claves.
-- `sql/`: consulta de prueba por ID; las consultas adicionales se agregarán conforme se comprueben.
-- `documentacion/`: instrucciones de instalación y ubicación de capturas.
-- `docker-compose.yml`: contenedor de un nodo (para máquinas donde NO exista ya otro contenedor con el mismo nombre).
 
-## Preparación en una computadora nueva
-1. Instalar Docker Desktop y habilitar la virtualización/WSL2 si se utiliza Windows.
-2. Abrir una terminal **en la carpeta del repositorio** y ejecutar `docker compose up -d`.
-3. Abrir `http://localhost:8091` y elegir **Setup New Cluster**. Crear una **contraseña propia** y NO subirla al repositorio.
-4. Activar servicios **Data, Index y Query**; desactivar Search si la memoria es limitada. Ajustar las cuotas de memoria según los requisitos de Couchbase y los recursos de cada equipo (en la instalación inicial se usó 1024 MiB Data + 256 MiB Index).
-5. En **Buckets**, crear `ecommerce_db`, tipo Couchbase, 256 MiB de cuota y con réplicas deshabilitadas mientras haya un único nodo.
-6. En **Scopes & Collections**, crear `gestion_pedidos` y las colecciones `clientes`, `productos`, `pedidos`.
-7. En la sección **Documents** de cada colección, elegir **Add Document** y pegar los contenidos de `datos/` usando estas claves:
+- [`backend/`](backend/README.md): API, dependencias y plantilla de entorno.
+- [`frontend/`](frontend/README.md): interfaz web y ejecución.
+- `datos/`: cuatro JSON iniciales reconstruidos, no exportaciones del clúster.
+- `sql/`: consultas de ejemplo y verificación de carga.
+- [`scripts/`](scripts/README.md): generación de datos y experimentos.
+- [`documentacion/`](documentacion/README.md): guías, evidencias y resultados.
+- `docker-compose.yml`: definición de dos nodos; requiere configuración manual de Couchbase.
 
-| Colección | Document ID | Archivo |
-|---|---|---|
-| clientes | `cliente::CLI-001` | `datos/cliente_CLI-001.json` |
-| productos | `producto::PROD-001` | `datos/producto_PROD-001.json` |
-| productos | `producto::PROD-002` | `datos/producto_PROD-002.json` |
-| pedidos | `pedido::ORD-001` | `datos/pedido_ORD-001.json` |
+## Límites y trabajo pendiente
 
-8. Probar la consulta de `sql/01_consulta_por_clave.sqlpp` desde **Query** de Couchbase.
+No hay autenticación de usuarios, pasarela real de pago, cancelación de pedidos ni reposición por cancelación. No exponer a Internet. No se demostró failover automático ni alta disponibilidad integral: Query e Index están solo en el nodo principal y ambos nodos comparten equipo físico. La instalación desde cero con el Compose actualizado y la restauración de respaldo no han sido probadas. Se conserva la anomalía temporal del conjunto sintético original (ver [OBS-001](documentacion/OBS-001_fechas_sinteticas.md)).
 
-### Para quien ya tenga el contenedor original
-No ejecutar `docker compose up -d` sobre la misma máquina sin revisar conflictos: el contenedor `couchbase-grupo1` ya existe. Para continuar el trabajo previo, abrir Docker Desktop y usar `docker start couchbase-grupo1`.
+La fase 3 corresponde a mejoras del frontend; la fase 4, a pruebas finales, informe y exposición.
 
-## Pendiente para el equipo
-- Consultas SQL++ por cliente, fecha y estado; índices GSI y medición de latencias.
-- Backend API, lógica de negocio y frontend.
-- Prueba con dos nodos, replicación y failover si el entorno lo permite.
-- Pruebas con volumen de datos y documento técnico final.
+Informe técnico de trabajo: https://docs.google.com/document/d/1mPGRGYT35EhXcpQeJiJSocS9FQdd3B5nwZmqSSTlLy0/edit
 
-Informe técnico de trabajo (Google Docs):
-https://docs.google.com/document/d/1mPGRGYT35EhXcpQeJiJSocS9FQdd3B5nwZmqSSTlLy0/edit
-
-**Nunca publicar contraseñas ni subir el contenido del volumen de Docker.**
+**Nunca publicar contraseñas, `.env`, respaldos sensibles ni volúmenes Docker.**
