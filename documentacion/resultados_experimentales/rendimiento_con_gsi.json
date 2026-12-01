@@ -1,0 +1,757 @@
+{
+  "fase": "con_gsi",
+  "fecha_inicio": "2026-11-30T20:05:35.397451-05:00",
+  "consistencia": "REQUEST_PLUS",
+  "repeticiones": 10,
+  "calentamientos_por_consulta": 1,
+  "indices": [
+    {
+      "name": "idx_pedidos_fecha",
+      "state": "online"
+    },
+    {
+      "name": "idx_pedidos_cliente_fecha",
+      "state": "online"
+    },
+    {
+      "name": "idx_pedidos_estado_fecha",
+      "state": "online"
+    },
+    {
+      "name": "idx_pedidos_cliente_estado_fecha",
+      "state": "online"
+    }
+  ],
+  "conteos_iniciales": {
+    "clientes": 100,
+    "productos": 2,
+    "pedidos": 100001
+  },
+  "consultas": {
+    "Q01": {
+      "sql": "SELECT p.pedido_id, p.cliente_id, p.fecha_creacion, p.estado_actual, p.total, p.moneda FROM pedidos p ORDER BY STR_TO_MILLIS(p.fecha_creacion) DESC, p.pedido_id DESC LIMIT $limite OFFSET $desplazamiento",
+      "parametros": {
+        "limite": 20,
+        "desplazamiento": 0
+      },
+      "filas": 20,
+      "sha256": "0f495c04ece3e68a6edf14bf73ccd862da3da458ac01c0bb1e187d916767afb7",
+      "calentamiento": {
+        "cliente_ms": 3.464100002020132,
+        "servidor_elapsed_ms": 2.405,
+        "servidor_execution_ms": 2.353,
+        "filas": 20,
+        "sha256": "0f495c04ece3e68a6edf14bf73ccd862da3da458ac01c0bb1e187d916767afb7",
+        "advertencias": 0
+      },
+      "muestras": [
+        {
+          "cliente_ms": 2.9823000004398637,
+          "servidor_elapsed_ms": 2.098,
+          "servidor_execution_ms": 2.053,
+          "filas": 20,
+          "sha256": "0f495c04ece3e68a6edf14bf73ccd862da3da458ac01c0bb1e187d916767afb7",
+          "advertencias": 0
+        },
+        {
+          "cliente_ms": 2.666500000486849,
+          "servidor_elapsed_ms": 1.756,
+          "servidor_execution_ms": 1.71,
+          "filas": 20,
+          "sha256": "0f495c04ece3e68a6edf14bf73ccd862da3da458ac01c0bb1e187d916767afb7",
+          "advertencias": 0
+        },
+        {
+          "cliente_ms": 2.661999998963438,
+          "servidor_elapsed_ms": 1.81,
+          "servidor_execution_ms": 1.769,
+          "filas": 20,
+          "sha256": "0f495c04ece3e68a6edf14bf73ccd862da3da458ac01c0bb1e187d916767afb7",
+          "advertencias": 0
+        },
+        {
+          "cliente_ms": 2.6731999969342723,
+          "servidor_elapsed_ms": 1.885,
+          "servidor_execution_ms": 1.847,
+          "filas": 20,
+          "sha256": "0f495c04ece3e68a6edf14bf73ccd862da3da458ac01c0bb1e187d916767afb7",
+          "advertencias": 0
+        },
+        {
+          "cliente_ms": 2.6919000010821037,
+          "servidor_elapsed_ms": 1.857,
+          "servidor_execution_ms": 1.8190000000000002,
+          "filas": 20,
+          "sha256": "0f495c04ece3e68a6edf14bf73ccd862da3da458ac01c0bb1e187d916767afb7",
+          "advertencias": 0
+        },
+        {
+          "cliente_ms": 2.706600000237813,
+          "servidor_elapsed_ms": 1.784,
+          "servidor_execution_ms": 1.746,
+          "filas": 20,
+          "sha256": "0f495c04ece3e68a6edf14bf73ccd862da3da458ac01c0bb1e187d916767afb7",
+          "advertencias": 0
+        },
+        {
+          "cliente_ms": 3.6064999985683244,
+          "servidor_elapsed_ms": 2.373,
+          "servidor_execution_ms": 2.327,
+          "filas": 20,
+          "sha256": "0f495c04ece3e68a6edf14bf73ccd862da3da458ac01c0bb1e187d916767afb7",
+          "advertencias": 0
+        },
+        {
+          "cliente_ms": 3.2838000006449874,
+          "servidor_elapsed_ms": 2.287,
+          "servidor_execution_ms": 2.241,
+          "filas": 20,
+          "sha256": "0f495c04ece3e68a6edf14bf73ccd862da3da458ac01c0bb1e187d916767afb7",
+          "advertencias": 0
+        },
+        {
+          "cliente_ms": 3.2392999964940827,
+          "servidor_elapsed_ms": 2.0170000000000003,
+          "servidor_execution_ms": 1.9719999999999998,
+          "filas": 20,
+          "sha256": "0f495c04ece3e68a6edf14bf73ccd862da3da458ac01c0bb1e187d916767afb7",
+          "advertencias": 0
+        },
+        {
+          "cliente_ms": 4.0923000015027355,
+          "servidor_elapsed_ms": 2.9,
+          "servidor_execution_ms": 2.851,
+          "filas": 20,
+          "sha256": "0f495c04ece3e68a6edf14bf73ccd862da3da458ac01c0bb1e187d916767afb7",
+          "advertencias": 0
+        }
+      ],
+      "estadisticas": {
+        "cliente_ms": {
+          "media": 3.06,
+          "mediana": 2.844,
+          "minimo": 2.662,
+          "maximo": 4.092
+        },
+        "servidor_elapsed_ms": {
+          "media": 2.077,
+          "mediana": 1.951,
+          "minimo": 1.756,
+          "maximo": 2.9
+        },
+        "servidor_execution_ms": {
+          "media": 2.034,
+          "mediana": 1.909,
+          "minimo": 1.71,
+          "maximo": 2.851
+        }
+      }
+    },
+    "Q02": {
+      "sql": "SELECT p.pedido_id, p.cliente_id, p.fecha_creacion, p.estado_actual, p.total, p.moneda FROM pedidos p WHERE p.cliente_id = $cliente_id ORDER BY STR_TO_MILLIS(p.fecha_creacion) DESC, p.pedido_id DESC LIMIT $limite OFFSET $desplazamiento",
+      "parametros": {
+        "limite": 20,
+        "desplazamiento": 0,
+        "cliente_id": "CLI-TEST-077"
+      },
+      "filas": 20,
+      "sha256": "6d754e30f9370fad634fd21cbadbafadf89969ae47add0db5ac0585745ba94ef",
+      "calentamiento": {
+        "cliente_ms": 3.265600000304403,
+        "servidor_elapsed_ms": 2.327,
+        "servidor_execution_ms": 2.282,
+        "filas": 20,
+        "sha256": "6d754e30f9370fad634fd21cbadbafadf89969ae47add0db5ac0585745ba94ef",
+        "advertencias": 0
+      },
+      "muestras": [
+        {
+          "cliente_ms": 3.0035000017960556,
+          "servidor_elapsed_ms": 2.142,
+          "servidor_execution_ms": 2.092,
+          "filas": 20,
+          "sha256": "6d754e30f9370fad634fd21cbadbafadf89969ae47add0db5ac0585745ba94ef",
+          "advertencias": 0
+        },
+        {
+          "cliente_ms": 2.8658999981416855,
+          "servidor_elapsed_ms": 2.006,
+          "servidor_execution_ms": 1.9559999999999997,
+          "filas": 20,
+          "sha256": "6d754e30f9370fad634fd21cbadbafadf89969ae47add0db5ac0585745ba94ef",
+          "advertencias": 0
+        },
+        {
+          "cliente_ms": 2.833800001099007,
+          "servidor_elapsed_ms": 1.95,
+          "servidor_execution_ms": 1.914,
+          "filas": 20,
+          "sha256": "6d754e30f9370fad634fd21cbadbafadf89969ae47add0db5ac0585745ba94ef",
+          "advertencias": 0
+        },
+        {
+          "cliente_ms": 2.7682999971148092,
+          "servidor_elapsed_ms": 1.907,
+          "servidor_execution_ms": 1.868,
+          "filas": 20,
+          "sha256": "6d754e30f9370fad634fd21cbadbafadf89969ae47add0db5ac0585745ba94ef",
+          "advertencias": 0
+        },
+        {
+          "cliente_ms": 2.8534999983094167,
+          "servidor_elapsed_ms": 1.9919999999999998,
+          "servidor_execution_ms": 1.952,
+          "filas": 20,
+          "sha256": "6d754e30f9370fad634fd21cbadbafadf89969ae47add0db5ac0585745ba94ef",
+          "advertencias": 0
+        },
+        {
+          "cliente_ms": 2.911100000346778,
+          "servidor_elapsed_ms": 2.0669999999999997,
+          "servidor_execution_ms": 2.008,
+          "filas": 20,
+          "sha256": "6d754e30f9370fad634fd21cbadbafadf89969ae47add0db5ac0585745ba94ef",
+          "advertencias": 0
+        },
+        {
+          "cliente_ms": 2.8064999969501514,
+          "servidor_elapsed_ms": 1.9369999999999998,
+          "servidor_execution_ms": 1.882,
+          "filas": 20,
+          "sha256": "6d754e30f9370fad634fd21cbadbafadf89969ae47add0db5ac0585745ba94ef",
+          "advertencias": 0
+        },
+        {
+          "cliente_ms": 3.1768000008014496,
+          "servidor_elapsed_ms": 2.254,
+          "servidor_execution_ms": 2.212,
+          "filas": 20,
+          "sha256": "6d754e30f9370fad634fd21cbadbafadf89969ae47add0db5ac0585745ba94ef",
+          "advertencias": 0
+        },
+        {
+          "cliente_ms": 3.249000001233071,
+          "servidor_elapsed_ms": 2.1670000000000003,
+          "servidor_execution_ms": 2.121,
+          "filas": 20,
+          "sha256": "6d754e30f9370fad634fd21cbadbafadf89969ae47add0db5ac0585745ba94ef",
+          "advertencias": 0
+        },
+        {
+          "cliente_ms": 3.1329999983427115,
+          "servidor_elapsed_ms": 2.2230000000000003,
+          "servidor_execution_ms": 2.185,
+          "filas": 20,
+          "sha256": "6d754e30f9370fad634fd21cbadbafadf89969ae47add0db5ac0585745ba94ef",
+          "advertencias": 0
+        }
+      ],
+      "estadisticas": {
+        "cliente_ms": {
+          "media": 2.96,
+          "mediana": 2.888,
+          "minimo": 2.768,
+          "maximo": 3.249
+        },
+        "servidor_elapsed_ms": {
+          "media": 2.064,
+          "mediana": 2.036,
+          "minimo": 1.907,
+          "maximo": 2.254
+        },
+        "servidor_execution_ms": {
+          "media": 2.019,
+          "mediana": 1.982,
+          "minimo": 1.868,
+          "maximo": 2.212
+        }
+      }
+    },
+    "Q03": {
+      "sql": "SELECT p.pedido_id, p.cliente_id, p.fecha_creacion, p.estado_actual, p.total, p.moneda FROM pedidos p WHERE p.estado_actual = $estado ORDER BY STR_TO_MILLIS(p.fecha_creacion) DESC, p.pedido_id DESC LIMIT $limite OFFSET $desplazamiento",
+      "parametros": {
+        "limite": 20,
+        "desplazamiento": 0,
+        "estado": "pagado"
+      },
+      "filas": 20,
+      "sha256": "ac8e4c512deac579d79552d07e2956a5bb064044a3700dc9c43e1ee80511ffc2",
+      "calentamiento": {
+        "cliente_ms": 2.843600002961466,
+        "servidor_elapsed_ms": 2.006,
+        "servidor_execution_ms": 1.97,
+        "filas": 20,
+        "sha256": "ac8e4c512deac579d79552d07e2956a5bb064044a3700dc9c43e1ee80511ffc2",
+        "advertencias": 0
+      },
+      "muestras": [
+        {
+          "cliente_ms": 2.952999999251915,
+          "servidor_elapsed_ms": 2.129,
+          "servidor_execution_ms": 2.093,
+          "filas": 20,
+          "sha256": "ac8e4c512deac579d79552d07e2956a5bb064044a3700dc9c43e1ee80511ffc2",
+          "advertencias": 0
+        },
+        {
+          "cliente_ms": 2.877999999327585,
+          "servidor_elapsed_ms": 2.0170000000000003,
+          "servidor_execution_ms": 1.98,
+          "filas": 20,
+          "sha256": "ac8e4c512deac579d79552d07e2956a5bb064044a3700dc9c43e1ee80511ffc2",
+          "advertencias": 0
+        },
+        {
+          "cliente_ms": 3.1702000014774967,
+          "servidor_elapsed_ms": 2.227,
+          "servidor_execution_ms": 2.1879999999999997,
+          "filas": 20,
+          "sha256": "ac8e4c512deac579d79552d07e2956a5bb064044a3700dc9c43e1ee80511ffc2",
+          "advertencias": 0
+        },
+        {
+          "cliente_ms": 3.707099996972829,
+          "servidor_elapsed_ms": 2.56,
+          "servidor_execution_ms": 2.508,
+          "filas": 20,
+          "sha256": "ac8e4c512deac579d79552d07e2956a5bb064044a3700dc9c43e1ee80511ffc2",
+          "advertencias": 0
+        },
+        {
+          "cliente_ms": 3.7991999997757375,
+          "servidor_elapsed_ms": 2.698,
+          "servidor_execution_ms": 2.6470000000000002,
+          "filas": 20,
+          "sha256": "ac8e4c512deac579d79552d07e2956a5bb064044a3700dc9c43e1ee80511ffc2",
+          "advertencias": 0
+        },
+        {
+          "cliente_ms": 3.3626999975240324,
+          "servidor_elapsed_ms": 2.322,
+          "servidor_execution_ms": 2.276,
+          "filas": 20,
+          "sha256": "ac8e4c512deac579d79552d07e2956a5bb064044a3700dc9c43e1ee80511ffc2",
+          "advertencias": 0
+        },
+        {
+          "cliente_ms": 3.6703999976452906,
+          "servidor_elapsed_ms": 2.6809999999999996,
+          "servidor_execution_ms": 2.6310000000000002,
+          "filas": 20,
+          "sha256": "ac8e4c512deac579d79552d07e2956a5bb064044a3700dc9c43e1ee80511ffc2",
+          "advertencias": 0
+        },
+        {
+          "cliente_ms": 3.4993000008398667,
+          "servidor_elapsed_ms": 2.337,
+          "servidor_execution_ms": 2.2880000000000003,
+          "filas": 20,
+          "sha256": "ac8e4c512deac579d79552d07e2956a5bb064044a3700dc9c43e1ee80511ffc2",
+          "advertencias": 0
+        },
+        {
+          "cliente_ms": 3.4854000004997943,
+          "servidor_elapsed_ms": 2.359,
+          "servidor_execution_ms": 2.311,
+          "filas": 20,
+          "sha256": "ac8e4c512deac579d79552d07e2956a5bb064044a3700dc9c43e1ee80511ffc2",
+          "advertencias": 0
+        },
+        {
+          "cliente_ms": 3.5556999973778147,
+          "servidor_elapsed_ms": 2.556,
+          "servidor_execution_ms": 2.5140000000000002,
+          "filas": 20,
+          "sha256": "ac8e4c512deac579d79552d07e2956a5bb064044a3700dc9c43e1ee80511ffc2",
+          "advertencias": 0
+        }
+      ],
+      "estadisticas": {
+        "cliente_ms": {
+          "media": 3.408,
+          "mediana": 3.492,
+          "minimo": 2.878,
+          "maximo": 3.799
+        },
+        "servidor_elapsed_ms": {
+          "media": 2.389,
+          "mediana": 2.348,
+          "minimo": 2.017,
+          "maximo": 2.698
+        },
+        "servidor_execution_ms": {
+          "media": 2.344,
+          "mediana": 2.3,
+          "minimo": 1.98,
+          "maximo": 2.647
+        }
+      }
+    },
+    "Q04": {
+      "sql": "SELECT p.pedido_id, p.cliente_id, p.fecha_creacion, p.estado_actual, p.total, p.moneda FROM pedidos p WHERE STR_TO_MILLIS(p.fecha_creacion) >= STR_TO_MILLIS($desde) AND STR_TO_MILLIS(p.fecha_creacion) <= STR_TO_MILLIS($hasta) ORDER BY STR_TO_MILLIS(p.fecha_creacion) DESC, p.pedido_id DESC LIMIT $limite OFFSET $desplazamiento",
+      "parametros": {
+        "limite": 20,
+        "desplazamiento": 0,
+        "desde": "2026-11-01T05:00:00+00:00",
+        "hasta": "2026-12-01T04:59:59.999000+00:00"
+      },
+      "filas": 20,
+      "sha256": "0c5674150a3acfcd685bac63ca22fb400305e9fdf3a2618f0648c8a6e30ee1d6",
+      "calentamiento": {
+        "cliente_ms": 4.609200001141289,
+        "servidor_elapsed_ms": 3.4099999999999997,
+        "servidor_execution_ms": 3.362,
+        "filas": 20,
+        "sha256": "0c5674150a3acfcd685bac63ca22fb400305e9fdf3a2618f0648c8a6e30ee1d6",
+        "advertencias": 0
+      },
+      "muestras": [
+        {
+          "cliente_ms": 5.9852999984286726,
+          "servidor_elapsed_ms": 4.316000000000001,
+          "servidor_execution_ms": 4.2379999999999995,
+          "filas": 20,
+          "sha256": "0c5674150a3acfcd685bac63ca22fb400305e9fdf3a2618f0648c8a6e30ee1d6",
+          "advertencias": 0
+        },
+        {
+          "cliente_ms": 4.5393000000331085,
+          "servidor_elapsed_ms": 3.1519999999999997,
+          "servidor_execution_ms": 3.081,
+          "filas": 20,
+          "sha256": "0c5674150a3acfcd685bac63ca22fb400305e9fdf3a2618f0648c8a6e30ee1d6",
+          "advertencias": 0
+        },
+        {
+          "cliente_ms": 4.598300001816824,
+          "servidor_elapsed_ms": 3.3649999999999998,
+          "servidor_execution_ms": 3.263,
+          "filas": 20,
+          "sha256": "0c5674150a3acfcd685bac63ca22fb400305e9fdf3a2618f0648c8a6e30ee1d6",
+          "advertencias": 0
+        },
+        {
+          "cliente_ms": 5.210200000874465,
+          "servidor_elapsed_ms": 3.442,
+          "servidor_execution_ms": 3.372,
+          "filas": 20,
+          "sha256": "0c5674150a3acfcd685bac63ca22fb400305e9fdf3a2618f0648c8a6e30ee1d6",
+          "advertencias": 0
+        },
+        {
+          "cliente_ms": 4.32129999899189,
+          "servidor_elapsed_ms": 3.1719999999999997,
+          "servidor_execution_ms": 3.113,
+          "filas": 20,
+          "sha256": "0c5674150a3acfcd685bac63ca22fb400305e9fdf3a2618f0648c8a6e30ee1d6",
+          "advertencias": 0
+        },
+        {
+          "cliente_ms": 4.212699997879099,
+          "servidor_elapsed_ms": 3.02,
+          "servidor_execution_ms": 2.971,
+          "filas": 20,
+          "sha256": "0c5674150a3acfcd685bac63ca22fb400305e9fdf3a2618f0648c8a6e30ee1d6",
+          "advertencias": 0
+        },
+        {
+          "cliente_ms": 4.355600001872517,
+          "servidor_elapsed_ms": 3.262,
+          "servidor_execution_ms": 3.199,
+          "filas": 20,
+          "sha256": "0c5674150a3acfcd685bac63ca22fb400305e9fdf3a2618f0648c8a6e30ee1d6",
+          "advertencias": 0
+        },
+        {
+          "cliente_ms": 4.348900001787115,
+          "servidor_elapsed_ms": 3.091,
+          "servidor_execution_ms": 3.042,
+          "filas": 20,
+          "sha256": "0c5674150a3acfcd685bac63ca22fb400305e9fdf3a2618f0648c8a6e30ee1d6",
+          "advertencias": 0
+        },
+        {
+          "cliente_ms": 3.8418000003730413,
+          "servidor_elapsed_ms": 2.8089999999999997,
+          "servidor_execution_ms": 2.758,
+          "filas": 20,
+          "sha256": "0c5674150a3acfcd685bac63ca22fb400305e9fdf3a2618f0648c8a6e30ee1d6",
+          "advertencias": 0
+        },
+        {
+          "cliente_ms": 5.133000002388144,
+          "servidor_elapsed_ms": 3.886,
+          "servidor_execution_ms": 3.8310000000000004,
+          "filas": 20,
+          "sha256": "0c5674150a3acfcd685bac63ca22fb400305e9fdf3a2618f0648c8a6e30ee1d6",
+          "advertencias": 0
+        }
+      ],
+      "estadisticas": {
+        "cliente_ms": {
+          "media": 4.655,
+          "mediana": 4.447,
+          "minimo": 3.842,
+          "maximo": 5.985
+        },
+        "servidor_elapsed_ms": {
+          "media": 3.352,
+          "mediana": 3.217,
+          "minimo": 2.809,
+          "maximo": 4.316
+        },
+        "servidor_execution_ms": {
+          "media": 3.287,
+          "mediana": 3.156,
+          "minimo": 2.758,
+          "maximo": 4.238
+        }
+      }
+    },
+    "Q05": {
+      "sql": "SELECT p.pedido_id, p.cliente_id, p.fecha_creacion, p.estado_actual, p.total, p.moneda FROM pedidos p WHERE p.cliente_id = $cliente_id AND p.estado_actual = $estado AND STR_TO_MILLIS(p.fecha_creacion) >= STR_TO_MILLIS($desde) AND STR_TO_MILLIS(p.fecha_creacion) <= STR_TO_MILLIS($hasta) ORDER BY STR_TO_MILLIS(p.fecha_creacion) DESC, p.pedido_id DESC LIMIT $limite OFFSET $desplazamiento",
+      "parametros": {
+        "limite": 20,
+        "desplazamiento": 0,
+        "cliente_id": "CLI-TEST-077",
+        "estado": "pagado",
+        "desde": "2026-11-01T05:00:00+00:00",
+        "hasta": "2026-12-01T04:59:59.999000+00:00"
+      },
+      "filas": 20,
+      "sha256": "394e0cf598840cc87378fc98e73ff1aa42c402363ead9dd21706d5e9a4e03508",
+      "calentamiento": {
+        "cliente_ms": 5.319200001395075,
+        "servidor_elapsed_ms": 4.082,
+        "servidor_execution_ms": 4.023,
+        "filas": 20,
+        "sha256": "394e0cf598840cc87378fc98e73ff1aa42c402363ead9dd21706d5e9a4e03508",
+        "advertencias": 0
+      },
+      "muestras": [
+        {
+          "cliente_ms": 4.761199998029042,
+          "servidor_elapsed_ms": 3.6069999999999998,
+          "servidor_execution_ms": 3.5530000000000004,
+          "filas": 20,
+          "sha256": "394e0cf598840cc87378fc98e73ff1aa42c402363ead9dd21706d5e9a4e03508",
+          "advertencias": 0
+        },
+        {
+          "cliente_ms": 4.262999998900341,
+          "servidor_elapsed_ms": 3.229,
+          "servidor_execution_ms": 3.177,
+          "filas": 20,
+          "sha256": "394e0cf598840cc87378fc98e73ff1aa42c402363ead9dd21706d5e9a4e03508",
+          "advertencias": 0
+        },
+        {
+          "cliente_ms": 4.332199998316355,
+          "servidor_elapsed_ms": 3.25,
+          "servidor_execution_ms": 3.15,
+          "filas": 20,
+          "sha256": "394e0cf598840cc87378fc98e73ff1aa42c402363ead9dd21706d5e9a4e03508",
+          "advertencias": 0
+        },
+        {
+          "cliente_ms": 4.50260000070557,
+          "servidor_elapsed_ms": 3.4979999999999998,
+          "servidor_execution_ms": 3.448,
+          "filas": 20,
+          "sha256": "394e0cf598840cc87378fc98e73ff1aa42c402363ead9dd21706d5e9a4e03508",
+          "advertencias": 0
+        },
+        {
+          "cliente_ms": 3.9433999991160817,
+          "servidor_elapsed_ms": 2.922,
+          "servidor_execution_ms": 2.859,
+          "filas": 20,
+          "sha256": "394e0cf598840cc87378fc98e73ff1aa42c402363ead9dd21706d5e9a4e03508",
+          "advertencias": 0
+        },
+        {
+          "cliente_ms": 4.498499998589978,
+          "servidor_elapsed_ms": 3.369,
+          "servidor_execution_ms": 3.3249999999999997,
+          "filas": 20,
+          "sha256": "394e0cf598840cc87378fc98e73ff1aa42c402363ead9dd21706d5e9a4e03508",
+          "advertencias": 0
+        },
+        {
+          "cliente_ms": 4.108900000574067,
+          "servidor_elapsed_ms": 2.955,
+          "servidor_execution_ms": 2.907,
+          "filas": 20,
+          "sha256": "394e0cf598840cc87378fc98e73ff1aa42c402363ead9dd21706d5e9a4e03508",
+          "advertencias": 0
+        },
+        {
+          "cliente_ms": 6.719900000462076,
+          "servidor_elapsed_ms": 5.4159999999999995,
+          "servidor_execution_ms": 5.373,
+          "filas": 20,
+          "sha256": "394e0cf598840cc87378fc98e73ff1aa42c402363ead9dd21706d5e9a4e03508",
+          "advertencias": 0
+        },
+        {
+          "cliente_ms": 4.725700000562938,
+          "servidor_elapsed_ms": 3.629,
+          "servidor_execution_ms": 3.573,
+          "filas": 20,
+          "sha256": "394e0cf598840cc87378fc98e73ff1aa42c402363ead9dd21706d5e9a4e03508",
+          "advertencias": 0
+        },
+        {
+          "cliente_ms": 4.233899999235291,
+          "servidor_elapsed_ms": 3.27,
+          "servidor_execution_ms": 3.221,
+          "filas": 20,
+          "sha256": "394e0cf598840cc87378fc98e73ff1aa42c402363ead9dd21706d5e9a4e03508",
+          "advertencias": 0
+        }
+      ],
+      "estadisticas": {
+        "cliente_ms": {
+          "media": 4.609,
+          "mediana": 4.415,
+          "minimo": 3.943,
+          "maximo": 6.72
+        },
+        "servidor_elapsed_ms": {
+          "media": 3.514,
+          "mediana": 3.32,
+          "minimo": 2.922,
+          "maximo": 5.416
+        },
+        "servidor_execution_ms": {
+          "media": 3.459,
+          "mediana": 3.273,
+          "minimo": 2.859,
+          "maximo": 5.373
+        }
+      }
+    },
+    "Q06": {
+      "sql": "SELECT p.estado_actual AS estado, COUNT(1) AS cantidad FROM pedidos p GROUP BY p.estado_actual",
+      "parametros": {},
+      "filas": 5,
+      "sha256": "ceaacbd04692f71aa8fff9b806e90aa1d21c7834eb869508c0a84d97632ea85c",
+      "calentamiento": {
+        "cliente_ms": 233.84660000010626,
+        "servidor_elapsed_ms": 232.768,
+        "servidor_execution_ms": 232.71900000000002,
+        "filas": 5,
+        "sha256": "ceaacbd04692f71aa8fff9b806e90aa1d21c7834eb869508c0a84d97632ea85c",
+        "advertencias": 0
+      },
+      "muestras": [
+        {
+          "cliente_ms": 239.5700000015495,
+          "servidor_elapsed_ms": 238.499,
+          "servidor_execution_ms": 238.444,
+          "filas": 5,
+          "sha256": "ceaacbd04692f71aa8fff9b806e90aa1d21c7834eb869508c0a84d97632ea85c",
+          "advertencias": 0
+        },
+        {
+          "cliente_ms": 242.1226000005845,
+          "servidor_elapsed_ms": 241.038,
+          "servidor_execution_ms": 240.97899999999998,
+          "filas": 5,
+          "sha256": "ceaacbd04692f71aa8fff9b806e90aa1d21c7834eb869508c0a84d97632ea85c",
+          "advertencias": 0
+        },
+        {
+          "cliente_ms": 250.59540000074776,
+          "servidor_elapsed_ms": 249.414,
+          "servidor_execution_ms": 249.34300000000002,
+          "filas": 5,
+          "sha256": "ceaacbd04692f71aa8fff9b806e90aa1d21c7834eb869508c0a84d97632ea85c",
+          "advertencias": 0
+        },
+        {
+          "cliente_ms": 250.2760000024864,
+          "servidor_elapsed_ms": 249.248,
+          "servidor_execution_ms": 249.19,
+          "filas": 5,
+          "sha256": "ceaacbd04692f71aa8fff9b806e90aa1d21c7834eb869508c0a84d97632ea85c",
+          "advertencias": 0
+        },
+        {
+          "cliente_ms": 244.13559999811696,
+          "servidor_elapsed_ms": 243.004,
+          "servidor_execution_ms": 242.95,
+          "filas": 5,
+          "sha256": "ceaacbd04692f71aa8fff9b806e90aa1d21c7834eb869508c0a84d97632ea85c",
+          "advertencias": 0
+        },
+        {
+          "cliente_ms": 250.74690000110422,
+          "servidor_elapsed_ms": 249.674,
+          "servidor_execution_ms": 249.621,
+          "filas": 5,
+          "sha256": "ceaacbd04692f71aa8fff9b806e90aa1d21c7834eb869508c0a84d97632ea85c",
+          "advertencias": 0
+        },
+        {
+          "cliente_ms": 244.88059999930556,
+          "servidor_elapsed_ms": 243.71,
+          "servidor_execution_ms": 243.65200000000002,
+          "filas": 5,
+          "sha256": "ceaacbd04692f71aa8fff9b806e90aa1d21c7834eb869508c0a84d97632ea85c",
+          "advertencias": 0
+        },
+        {
+          "cliente_ms": 256.54470000154106,
+          "servidor_elapsed_ms": 255.272,
+          "servidor_execution_ms": 255.211,
+          "filas": 5,
+          "sha256": "ceaacbd04692f71aa8fff9b806e90aa1d21c7834eb869508c0a84d97632ea85c",
+          "advertencias": 0
+        },
+        {
+          "cliente_ms": 295.7167999993544,
+          "servidor_elapsed_ms": 294.62300000000005,
+          "servidor_execution_ms": 294.567,
+          "filas": 5,
+          "sha256": "ceaacbd04692f71aa8fff9b806e90aa1d21c7834eb869508c0a84d97632ea85c",
+          "advertencias": 0
+        },
+        {
+          "cliente_ms": 249.91230000159703,
+          "servidor_elapsed_ms": 248.422,
+          "servidor_execution_ms": 248.357,
+          "filas": 5,
+          "sha256": "ceaacbd04692f71aa8fff9b806e90aa1d21c7834eb869508c0a84d97632ea85c",
+          "advertencias": 0
+        }
+      ],
+      "estadisticas": {
+        "cliente_ms": {
+          "media": 252.45,
+          "mediana": 250.094,
+          "minimo": 239.57,
+          "maximo": 295.717
+        },
+        "servidor_elapsed_ms": {
+          "media": 251.29,
+          "mediana": 248.835,
+          "minimo": 238.499,
+          "maximo": 294.623
+        },
+        "servidor_execution_ms": {
+          "media": 251.231,
+          "mediana": 248.774,
+          "minimo": 238.444,
+          "maximo": 294.567
+        }
+      }
+    }
+  },
+  "conteos_finales": {
+    "clientes": 100,
+    "productos": 2,
+    "pedidos": 100001
+  },
+  "fecha_fin": "2026-11-30T20:05:39.875663-05:00"
+}

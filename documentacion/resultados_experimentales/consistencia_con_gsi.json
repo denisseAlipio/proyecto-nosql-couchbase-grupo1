@@ -1,0 +1,932 @@
+{
+  "fecha": "2026-12-01T01:08:51.397766+00:00",
+  "indice": "idx_pedidos_cliente_fecha",
+  "sql": "SELECT p.pedido_id, p.estado_actual, p.total\nFROM `pedidos` AS p USE INDEX (`idx_pedidos_cliente_fecha` USING GSI)\nWHERE p.cliente_id = $cliente AND p.pedido_id = $pedido",
+  "plan": [
+    {
+      "optimizer_hints": {
+        "hints_followed": [
+          "INDEX(p idx_pedidos_cliente_fecha)"
+        ]
+      },
+      "plan": {
+        "#operator": "Sequence",
+        "~children": [
+          {
+            "#operator": "IndexScan3",
+            "as": "p",
+            "bucket": "ecommerce_db",
+            "covers": [
+              "cover ((`p`.`cliente_id`))",
+              "cover (str_to_millis((`p`.`fecha_creacion`)))",
+              "cover ((`p`.`pedido_id`))",
+              "cover ((`p`.`estado_actual`))",
+              "cover ((`p`.`fecha_creacion`))",
+              "cover ((`p`.`total`))",
+              "cover ((`p`.`moneda`))",
+              "cover ((meta(`p`).`id`))"
+            ],
+            "index": "idx_pedidos_cliente_fecha",
+            "index_id": "6904ae4a2fb1b0a9",
+            "index_projection": {
+              "entry_keys": [
+                0,
+                2,
+                3,
+                5
+              ]
+            },
+            "keyspace": "pedidos",
+            "namespace": "default",
+            "scope": "gestion_pedidos",
+            "spans": [
+              {
+                "exact": true,
+                "range": [
+                  {
+                    "high": "$cliente",
+                    "inclusion": 3,
+                    "index_key": "`cliente_id`",
+                    "low": "$cliente"
+                  },
+                  {
+                    "inclusion": 0,
+                    "index_key": "str_to_millis(`fecha_creacion`)"
+                  },
+                  {
+                    "high": "$pedido",
+                    "inclusion": 3,
+                    "index_key": "`pedido_id`",
+                    "low": "$pedido"
+                  }
+                ]
+              }
+            ],
+            "using": "gsi"
+          },
+          {
+            "#operator": "Parallel",
+            "~child": {
+              "#operator": "Sequence",
+              "~children": [
+                {
+                  "#operator": "Filter",
+                  "condition": "((cover ((`p`.`cliente_id`)) = $cliente) and (cover ((`p`.`pedido_id`)) = $pedido))"
+                },
+                {
+                  "#operator": "InitialProject",
+                  "discard_original": true,
+                  "preserve_order": true,
+                  "result_terms": [
+                    {
+                      "expr": "cover ((`p`.`pedido_id`))"
+                    },
+                    {
+                      "expr": "cover ((`p`.`estado_actual`))"
+                    },
+                    {
+                      "expr": "cover ((`p`.`total`))"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "text": "SELECT p.pedido_id, p.estado_actual, p.total\nFROM `pedidos` AS p USE INDEX (`idx_pedidos_cliente_fecha` USING GSI)\nWHERE p.cliente_id = $cliente AND p.pedido_id = $pedido"
+    }
+  ],
+  "repeticiones": 10,
+  "orden_lectura": [
+    "NOT_BOUNDED",
+    "REQUEST_PLUS"
+  ],
+  "registros": [
+    {
+      "ronda": 1,
+      "operacion": "CREATE",
+      "esperado": [
+        {
+          "pedido_id": "ORD-PRUEBA-GSI-DF0792B7566C40E7B22C9DD770B6B2A1-01",
+          "estado_actual": "pendiente",
+          "total": 10
+        }
+      ],
+      "modos": {
+        "NOT_BOUNDED": {
+          "correcto": false,
+          "filas": []
+        },
+        "REQUEST_PLUS": {
+          "correcto": true,
+          "filas": [
+            {
+              "estado_actual": "pendiente",
+              "pedido_id": "ORD-PRUEBA-GSI-DF0792B7566C40E7B22C9DD770B6B2A1-01",
+              "total": 10
+            }
+          ]
+        }
+      }
+    },
+    {
+      "ronda": 1,
+      "operacion": "UPDATE",
+      "esperado": [
+        {
+          "pedido_id": "ORD-PRUEBA-GSI-DF0792B7566C40E7B22C9DD770B6B2A1-01",
+          "estado_actual": "pagado",
+          "total": 15
+        }
+      ],
+      "modos": {
+        "NOT_BOUNDED": {
+          "correcto": false,
+          "filas": [
+            {
+              "estado_actual": "pendiente",
+              "pedido_id": "ORD-PRUEBA-GSI-DF0792B7566C40E7B22C9DD770B6B2A1-01",
+              "total": 10
+            }
+          ]
+        },
+        "REQUEST_PLUS": {
+          "correcto": true,
+          "filas": [
+            {
+              "estado_actual": "pagado",
+              "pedido_id": "ORD-PRUEBA-GSI-DF0792B7566C40E7B22C9DD770B6B2A1-01",
+              "total": 15
+            }
+          ]
+        }
+      }
+    },
+    {
+      "ronda": 1,
+      "operacion": "DELETE",
+      "esperado": [],
+      "modos": {
+        "NOT_BOUNDED": {
+          "correcto": false,
+          "filas": [
+            {
+              "estado_actual": "pagado",
+              "pedido_id": "ORD-PRUEBA-GSI-DF0792B7566C40E7B22C9DD770B6B2A1-01",
+              "total": 15
+            }
+          ]
+        },
+        "REQUEST_PLUS": {
+          "correcto": true,
+          "filas": []
+        }
+      }
+    },
+    {
+      "ronda": 2,
+      "operacion": "CREATE",
+      "esperado": [
+        {
+          "pedido_id": "ORD-PRUEBA-GSI-DF0792B7566C40E7B22C9DD770B6B2A1-02",
+          "estado_actual": "pendiente",
+          "total": 10
+        }
+      ],
+      "modos": {
+        "NOT_BOUNDED": {
+          "correcto": false,
+          "filas": []
+        },
+        "REQUEST_PLUS": {
+          "correcto": true,
+          "filas": [
+            {
+              "estado_actual": "pendiente",
+              "pedido_id": "ORD-PRUEBA-GSI-DF0792B7566C40E7B22C9DD770B6B2A1-02",
+              "total": 10
+            }
+          ]
+        }
+      }
+    },
+    {
+      "ronda": 2,
+      "operacion": "UPDATE",
+      "esperado": [
+        {
+          "pedido_id": "ORD-PRUEBA-GSI-DF0792B7566C40E7B22C9DD770B6B2A1-02",
+          "estado_actual": "pagado",
+          "total": 15
+        }
+      ],
+      "modos": {
+        "NOT_BOUNDED": {
+          "correcto": false,
+          "filas": [
+            {
+              "estado_actual": "pendiente",
+              "pedido_id": "ORD-PRUEBA-GSI-DF0792B7566C40E7B22C9DD770B6B2A1-02",
+              "total": 10
+            }
+          ]
+        },
+        "REQUEST_PLUS": {
+          "correcto": true,
+          "filas": [
+            {
+              "estado_actual": "pagado",
+              "pedido_id": "ORD-PRUEBA-GSI-DF0792B7566C40E7B22C9DD770B6B2A1-02",
+              "total": 15
+            }
+          ]
+        }
+      }
+    },
+    {
+      "ronda": 2,
+      "operacion": "DELETE",
+      "esperado": [],
+      "modos": {
+        "NOT_BOUNDED": {
+          "correcto": false,
+          "filas": [
+            {
+              "estado_actual": "pagado",
+              "pedido_id": "ORD-PRUEBA-GSI-DF0792B7566C40E7B22C9DD770B6B2A1-02",
+              "total": 15
+            }
+          ]
+        },
+        "REQUEST_PLUS": {
+          "correcto": true,
+          "filas": []
+        }
+      }
+    },
+    {
+      "ronda": 3,
+      "operacion": "CREATE",
+      "esperado": [
+        {
+          "pedido_id": "ORD-PRUEBA-GSI-DF0792B7566C40E7B22C9DD770B6B2A1-03",
+          "estado_actual": "pendiente",
+          "total": 10
+        }
+      ],
+      "modos": {
+        "NOT_BOUNDED": {
+          "correcto": false,
+          "filas": []
+        },
+        "REQUEST_PLUS": {
+          "correcto": true,
+          "filas": [
+            {
+              "estado_actual": "pendiente",
+              "pedido_id": "ORD-PRUEBA-GSI-DF0792B7566C40E7B22C9DD770B6B2A1-03",
+              "total": 10
+            }
+          ]
+        }
+      }
+    },
+    {
+      "ronda": 3,
+      "operacion": "UPDATE",
+      "esperado": [
+        {
+          "pedido_id": "ORD-PRUEBA-GSI-DF0792B7566C40E7B22C9DD770B6B2A1-03",
+          "estado_actual": "pagado",
+          "total": 15
+        }
+      ],
+      "modos": {
+        "NOT_BOUNDED": {
+          "correcto": false,
+          "filas": [
+            {
+              "estado_actual": "pendiente",
+              "pedido_id": "ORD-PRUEBA-GSI-DF0792B7566C40E7B22C9DD770B6B2A1-03",
+              "total": 10
+            }
+          ]
+        },
+        "REQUEST_PLUS": {
+          "correcto": true,
+          "filas": [
+            {
+              "estado_actual": "pagado",
+              "pedido_id": "ORD-PRUEBA-GSI-DF0792B7566C40E7B22C9DD770B6B2A1-03",
+              "total": 15
+            }
+          ]
+        }
+      }
+    },
+    {
+      "ronda": 3,
+      "operacion": "DELETE",
+      "esperado": [],
+      "modos": {
+        "NOT_BOUNDED": {
+          "correcto": false,
+          "filas": [
+            {
+              "estado_actual": "pagado",
+              "pedido_id": "ORD-PRUEBA-GSI-DF0792B7566C40E7B22C9DD770B6B2A1-03",
+              "total": 15
+            }
+          ]
+        },
+        "REQUEST_PLUS": {
+          "correcto": true,
+          "filas": []
+        }
+      }
+    },
+    {
+      "ronda": 4,
+      "operacion": "CREATE",
+      "esperado": [
+        {
+          "pedido_id": "ORD-PRUEBA-GSI-DF0792B7566C40E7B22C9DD770B6B2A1-04",
+          "estado_actual": "pendiente",
+          "total": 10
+        }
+      ],
+      "modos": {
+        "NOT_BOUNDED": {
+          "correcto": false,
+          "filas": []
+        },
+        "REQUEST_PLUS": {
+          "correcto": true,
+          "filas": [
+            {
+              "estado_actual": "pendiente",
+              "pedido_id": "ORD-PRUEBA-GSI-DF0792B7566C40E7B22C9DD770B6B2A1-04",
+              "total": 10
+            }
+          ]
+        }
+      }
+    },
+    {
+      "ronda": 4,
+      "operacion": "UPDATE",
+      "esperado": [
+        {
+          "pedido_id": "ORD-PRUEBA-GSI-DF0792B7566C40E7B22C9DD770B6B2A1-04",
+          "estado_actual": "pagado",
+          "total": 15
+        }
+      ],
+      "modos": {
+        "NOT_BOUNDED": {
+          "correcto": false,
+          "filas": [
+            {
+              "estado_actual": "pendiente",
+              "pedido_id": "ORD-PRUEBA-GSI-DF0792B7566C40E7B22C9DD770B6B2A1-04",
+              "total": 10
+            }
+          ]
+        },
+        "REQUEST_PLUS": {
+          "correcto": true,
+          "filas": [
+            {
+              "estado_actual": "pagado",
+              "pedido_id": "ORD-PRUEBA-GSI-DF0792B7566C40E7B22C9DD770B6B2A1-04",
+              "total": 15
+            }
+          ]
+        }
+      }
+    },
+    {
+      "ronda": 4,
+      "operacion": "DELETE",
+      "esperado": [],
+      "modos": {
+        "NOT_BOUNDED": {
+          "correcto": false,
+          "filas": [
+            {
+              "estado_actual": "pagado",
+              "pedido_id": "ORD-PRUEBA-GSI-DF0792B7566C40E7B22C9DD770B6B2A1-04",
+              "total": 15
+            }
+          ]
+        },
+        "REQUEST_PLUS": {
+          "correcto": true,
+          "filas": []
+        }
+      }
+    },
+    {
+      "ronda": 5,
+      "operacion": "CREATE",
+      "esperado": [
+        {
+          "pedido_id": "ORD-PRUEBA-GSI-DF0792B7566C40E7B22C9DD770B6B2A1-05",
+          "estado_actual": "pendiente",
+          "total": 10
+        }
+      ],
+      "modos": {
+        "NOT_BOUNDED": {
+          "correcto": false,
+          "filas": []
+        },
+        "REQUEST_PLUS": {
+          "correcto": true,
+          "filas": [
+            {
+              "estado_actual": "pendiente",
+              "pedido_id": "ORD-PRUEBA-GSI-DF0792B7566C40E7B22C9DD770B6B2A1-05",
+              "total": 10
+            }
+          ]
+        }
+      }
+    },
+    {
+      "ronda": 5,
+      "operacion": "UPDATE",
+      "esperado": [
+        {
+          "pedido_id": "ORD-PRUEBA-GSI-DF0792B7566C40E7B22C9DD770B6B2A1-05",
+          "estado_actual": "pagado",
+          "total": 15
+        }
+      ],
+      "modos": {
+        "NOT_BOUNDED": {
+          "correcto": false,
+          "filas": [
+            {
+              "estado_actual": "pendiente",
+              "pedido_id": "ORD-PRUEBA-GSI-DF0792B7566C40E7B22C9DD770B6B2A1-05",
+              "total": 10
+            }
+          ]
+        },
+        "REQUEST_PLUS": {
+          "correcto": true,
+          "filas": [
+            {
+              "estado_actual": "pagado",
+              "pedido_id": "ORD-PRUEBA-GSI-DF0792B7566C40E7B22C9DD770B6B2A1-05",
+              "total": 15
+            }
+          ]
+        }
+      }
+    },
+    {
+      "ronda": 5,
+      "operacion": "DELETE",
+      "esperado": [],
+      "modos": {
+        "NOT_BOUNDED": {
+          "correcto": false,
+          "filas": [
+            {
+              "estado_actual": "pagado",
+              "pedido_id": "ORD-PRUEBA-GSI-DF0792B7566C40E7B22C9DD770B6B2A1-05",
+              "total": 15
+            }
+          ]
+        },
+        "REQUEST_PLUS": {
+          "correcto": true,
+          "filas": []
+        }
+      }
+    },
+    {
+      "ronda": 6,
+      "operacion": "CREATE",
+      "esperado": [
+        {
+          "pedido_id": "ORD-PRUEBA-GSI-DF0792B7566C40E7B22C9DD770B6B2A1-06",
+          "estado_actual": "pendiente",
+          "total": 10
+        }
+      ],
+      "modos": {
+        "NOT_BOUNDED": {
+          "correcto": false,
+          "filas": []
+        },
+        "REQUEST_PLUS": {
+          "correcto": true,
+          "filas": [
+            {
+              "estado_actual": "pendiente",
+              "pedido_id": "ORD-PRUEBA-GSI-DF0792B7566C40E7B22C9DD770B6B2A1-06",
+              "total": 10
+            }
+          ]
+        }
+      }
+    },
+    {
+      "ronda": 6,
+      "operacion": "UPDATE",
+      "esperado": [
+        {
+          "pedido_id": "ORD-PRUEBA-GSI-DF0792B7566C40E7B22C9DD770B6B2A1-06",
+          "estado_actual": "pagado",
+          "total": 15
+        }
+      ],
+      "modos": {
+        "NOT_BOUNDED": {
+          "correcto": false,
+          "filas": [
+            {
+              "estado_actual": "pendiente",
+              "pedido_id": "ORD-PRUEBA-GSI-DF0792B7566C40E7B22C9DD770B6B2A1-06",
+              "total": 10
+            }
+          ]
+        },
+        "REQUEST_PLUS": {
+          "correcto": true,
+          "filas": [
+            {
+              "estado_actual": "pagado",
+              "pedido_id": "ORD-PRUEBA-GSI-DF0792B7566C40E7B22C9DD770B6B2A1-06",
+              "total": 15
+            }
+          ]
+        }
+      }
+    },
+    {
+      "ronda": 6,
+      "operacion": "DELETE",
+      "esperado": [],
+      "modos": {
+        "NOT_BOUNDED": {
+          "correcto": false,
+          "filas": [
+            {
+              "estado_actual": "pagado",
+              "pedido_id": "ORD-PRUEBA-GSI-DF0792B7566C40E7B22C9DD770B6B2A1-06",
+              "total": 15
+            }
+          ]
+        },
+        "REQUEST_PLUS": {
+          "correcto": true,
+          "filas": []
+        }
+      }
+    },
+    {
+      "ronda": 7,
+      "operacion": "CREATE",
+      "esperado": [
+        {
+          "pedido_id": "ORD-PRUEBA-GSI-DF0792B7566C40E7B22C9DD770B6B2A1-07",
+          "estado_actual": "pendiente",
+          "total": 10
+        }
+      ],
+      "modos": {
+        "NOT_BOUNDED": {
+          "correcto": false,
+          "filas": []
+        },
+        "REQUEST_PLUS": {
+          "correcto": true,
+          "filas": [
+            {
+              "estado_actual": "pendiente",
+              "pedido_id": "ORD-PRUEBA-GSI-DF0792B7566C40E7B22C9DD770B6B2A1-07",
+              "total": 10
+            }
+          ]
+        }
+      }
+    },
+    {
+      "ronda": 7,
+      "operacion": "UPDATE",
+      "esperado": [
+        {
+          "pedido_id": "ORD-PRUEBA-GSI-DF0792B7566C40E7B22C9DD770B6B2A1-07",
+          "estado_actual": "pagado",
+          "total": 15
+        }
+      ],
+      "modos": {
+        "NOT_BOUNDED": {
+          "correcto": false,
+          "filas": [
+            {
+              "estado_actual": "pendiente",
+              "pedido_id": "ORD-PRUEBA-GSI-DF0792B7566C40E7B22C9DD770B6B2A1-07",
+              "total": 10
+            }
+          ]
+        },
+        "REQUEST_PLUS": {
+          "correcto": true,
+          "filas": [
+            {
+              "estado_actual": "pagado",
+              "pedido_id": "ORD-PRUEBA-GSI-DF0792B7566C40E7B22C9DD770B6B2A1-07",
+              "total": 15
+            }
+          ]
+        }
+      }
+    },
+    {
+      "ronda": 7,
+      "operacion": "DELETE",
+      "esperado": [],
+      "modos": {
+        "NOT_BOUNDED": {
+          "correcto": false,
+          "filas": [
+            {
+              "estado_actual": "pagado",
+              "pedido_id": "ORD-PRUEBA-GSI-DF0792B7566C40E7B22C9DD770B6B2A1-07",
+              "total": 15
+            }
+          ]
+        },
+        "REQUEST_PLUS": {
+          "correcto": true,
+          "filas": []
+        }
+      }
+    },
+    {
+      "ronda": 8,
+      "operacion": "CREATE",
+      "esperado": [
+        {
+          "pedido_id": "ORD-PRUEBA-GSI-DF0792B7566C40E7B22C9DD770B6B2A1-08",
+          "estado_actual": "pendiente",
+          "total": 10
+        }
+      ],
+      "modos": {
+        "NOT_BOUNDED": {
+          "correcto": false,
+          "filas": []
+        },
+        "REQUEST_PLUS": {
+          "correcto": true,
+          "filas": [
+            {
+              "estado_actual": "pendiente",
+              "pedido_id": "ORD-PRUEBA-GSI-DF0792B7566C40E7B22C9DD770B6B2A1-08",
+              "total": 10
+            }
+          ]
+        }
+      }
+    },
+    {
+      "ronda": 8,
+      "operacion": "UPDATE",
+      "esperado": [
+        {
+          "pedido_id": "ORD-PRUEBA-GSI-DF0792B7566C40E7B22C9DD770B6B2A1-08",
+          "estado_actual": "pagado",
+          "total": 15
+        }
+      ],
+      "modos": {
+        "NOT_BOUNDED": {
+          "correcto": false,
+          "filas": [
+            {
+              "estado_actual": "pendiente",
+              "pedido_id": "ORD-PRUEBA-GSI-DF0792B7566C40E7B22C9DD770B6B2A1-08",
+              "total": 10
+            }
+          ]
+        },
+        "REQUEST_PLUS": {
+          "correcto": true,
+          "filas": [
+            {
+              "estado_actual": "pagado",
+              "pedido_id": "ORD-PRUEBA-GSI-DF0792B7566C40E7B22C9DD770B6B2A1-08",
+              "total": 15
+            }
+          ]
+        }
+      }
+    },
+    {
+      "ronda": 8,
+      "operacion": "DELETE",
+      "esperado": [],
+      "modos": {
+        "NOT_BOUNDED": {
+          "correcto": false,
+          "filas": [
+            {
+              "estado_actual": "pagado",
+              "pedido_id": "ORD-PRUEBA-GSI-DF0792B7566C40E7B22C9DD770B6B2A1-08",
+              "total": 15
+            }
+          ]
+        },
+        "REQUEST_PLUS": {
+          "correcto": true,
+          "filas": []
+        }
+      }
+    },
+    {
+      "ronda": 9,
+      "operacion": "CREATE",
+      "esperado": [
+        {
+          "pedido_id": "ORD-PRUEBA-GSI-DF0792B7566C40E7B22C9DD770B6B2A1-09",
+          "estado_actual": "pendiente",
+          "total": 10
+        }
+      ],
+      "modos": {
+        "NOT_BOUNDED": {
+          "correcto": false,
+          "filas": []
+        },
+        "REQUEST_PLUS": {
+          "correcto": true,
+          "filas": [
+            {
+              "estado_actual": "pendiente",
+              "pedido_id": "ORD-PRUEBA-GSI-DF0792B7566C40E7B22C9DD770B6B2A1-09",
+              "total": 10
+            }
+          ]
+        }
+      }
+    },
+    {
+      "ronda": 9,
+      "operacion": "UPDATE",
+      "esperado": [
+        {
+          "pedido_id": "ORD-PRUEBA-GSI-DF0792B7566C40E7B22C9DD770B6B2A1-09",
+          "estado_actual": "pagado",
+          "total": 15
+        }
+      ],
+      "modos": {
+        "NOT_BOUNDED": {
+          "correcto": false,
+          "filas": [
+            {
+              "estado_actual": "pendiente",
+              "pedido_id": "ORD-PRUEBA-GSI-DF0792B7566C40E7B22C9DD770B6B2A1-09",
+              "total": 10
+            }
+          ]
+        },
+        "REQUEST_PLUS": {
+          "correcto": true,
+          "filas": [
+            {
+              "estado_actual": "pagado",
+              "pedido_id": "ORD-PRUEBA-GSI-DF0792B7566C40E7B22C9DD770B6B2A1-09",
+              "total": 15
+            }
+          ]
+        }
+      }
+    },
+    {
+      "ronda": 9,
+      "operacion": "DELETE",
+      "esperado": [],
+      "modos": {
+        "NOT_BOUNDED": {
+          "correcto": false,
+          "filas": [
+            {
+              "estado_actual": "pagado",
+              "pedido_id": "ORD-PRUEBA-GSI-DF0792B7566C40E7B22C9DD770B6B2A1-09",
+              "total": 15
+            }
+          ]
+        },
+        "REQUEST_PLUS": {
+          "correcto": true,
+          "filas": []
+        }
+      }
+    },
+    {
+      "ronda": 10,
+      "operacion": "CREATE",
+      "esperado": [
+        {
+          "pedido_id": "ORD-PRUEBA-GSI-DF0792B7566C40E7B22C9DD770B6B2A1-10",
+          "estado_actual": "pendiente",
+          "total": 10
+        }
+      ],
+      "modos": {
+        "NOT_BOUNDED": {
+          "correcto": false,
+          "filas": []
+        },
+        "REQUEST_PLUS": {
+          "correcto": true,
+          "filas": [
+            {
+              "estado_actual": "pendiente",
+              "pedido_id": "ORD-PRUEBA-GSI-DF0792B7566C40E7B22C9DD770B6B2A1-10",
+              "total": 10
+            }
+          ]
+        }
+      }
+    },
+    {
+      "ronda": 10,
+      "operacion": "UPDATE",
+      "esperado": [
+        {
+          "pedido_id": "ORD-PRUEBA-GSI-DF0792B7566C40E7B22C9DD770B6B2A1-10",
+          "estado_actual": "pagado",
+          "total": 15
+        }
+      ],
+      "modos": {
+        "NOT_BOUNDED": {
+          "correcto": false,
+          "filas": [
+            {
+              "estado_actual": "pendiente",
+              "pedido_id": "ORD-PRUEBA-GSI-DF0792B7566C40E7B22C9DD770B6B2A1-10",
+              "total": 10
+            }
+          ]
+        },
+        "REQUEST_PLUS": {
+          "correcto": true,
+          "filas": [
+            {
+              "estado_actual": "pagado",
+              "pedido_id": "ORD-PRUEBA-GSI-DF0792B7566C40E7B22C9DD770B6B2A1-10",
+              "total": 15
+            }
+          ]
+        }
+      }
+    },
+    {
+      "ronda": 10,
+      "operacion": "DELETE",
+      "esperado": [],
+      "modos": {
+        "NOT_BOUNDED": {
+          "correcto": false,
+          "filas": [
+            {
+              "estado_actual": "pagado",
+              "pedido_id": "ORD-PRUEBA-GSI-DF0792B7566C40E7B22C9DD770B6B2A1-10",
+              "total": 15
+            }
+          ]
+        },
+        "REQUEST_PLUS": {
+          "correcto": true,
+          "filas": []
+        }
+      }
+    }
+  ],
+  "resumen": {
+    "NOT_BOUNDED": {
+      "correctas": 0,
+      "total": 30,
+      "desactualizadas": 30
+    },
+    "REQUEST_PLUS": {
+      "correctas": 30,
+      "total": 30,
+      "desactualizadas": 0
+    }
+  },
+  "pedidos_iniciales": 100001,
+  "pedidos_finales": 100001,
+  "temporales_restantes": []
+}
