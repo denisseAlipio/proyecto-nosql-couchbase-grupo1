@@ -54,7 +54,9 @@
       const explanation = typeof detail === "string" ? detail :
         Array.isArray(detail) ? detail.map((item) => item.msg || "Dato inválido").join(", ") :
         "No fue posible completar la operación.";
-      throw new Error(response.status + " — " + explanation);
+      const error = new Error(response.status + " — " + explanation);
+      error.status = response.status;
+      throw error;
     }
     return data;
   }
@@ -216,7 +218,13 @@
     let record;
     if (kind === "cliente") record = state.clientes.find(c => c.cliente_id === id);
     if (kind === "producto") record = state.productos.find(p => p.producto_id === id);
-    state.modal = {kind, id: id || null};
+    if (kind === "producto" && id &&
+        (!record || !Number.isSafeInteger(record.version) || record.version < 0)) {
+      message("No se conoce la versión del producto. Actualiza la lista antes de editar.", true);
+      return;
+    }
+    // Conservar la versión de los datos que se muestran al abrir el formulario.
+    state.modal = {kind, id: id || null, version: record?.version};
     $("#dialogTitle").textContent =
       (kind === "cliente" ? (id ? "Editar cliente" : "Nuevo cliente") :
         kind === "producto" ? (id ? "Editar producto" : "Nuevo producto") :
@@ -252,7 +260,7 @@
         '<div id="itemsBox"></div><button type="button" class="btn btn-plain" id="addItemButton">+ Añadir producto</button>' +
         field("Dirección de envío","direccion_envio","text","Trujillo, Peru") +
         '<div class="summary-line"><span>Total estimado</span><strong id="previewTotal">S/ 0,00</strong></div>' +
-        '<p class="form-tip">El backend valida existencias y calcula el total. Por ahora, el stock se comprueba pero no se descuenta.</p>';
+        '<p class="form-tip">El backend valida existencias y calcula el total. El stock se descuenta al crear el pedido.</p>';
     } else if (kind === "pago") {
       html = '<p class="form-tip">Pago ficticio: no se realizará ningún cobro real.</p>' +
         '<div class="form-grid">' + field("Método","metodo","text","transferencia",true) +
@@ -309,6 +317,7 @@
           stock: Number(form.get("stock")),
           moneda: "PEN", activo: $("#editForm [name=activo]").checked
         };
+        if (ctx.id) payload.version = ctx.version;
       } else if (ctx.kind === "pedido") {
         const items = $$(".item-row").map(row => ({
           producto_id: row.querySelector(".item-product").value,
@@ -337,13 +346,26 @@
       const isOrder = ["pedido","pago","envio","estado"].includes(ctx.kind);
       message((ctx.kind === "pedido" ? "Pedido " + result.pedido_id + " creado" : "Cambios guardados correctamente") + ".");
       if (isOrder) {
-        await Promise.all([loadOrders(), loadSummary()]);
+        const refresh = [loadOrders(), loadSummary()];
+        if (ctx.kind === "pedido") refresh.push(loadProducts());
+        await Promise.all(refresh);
         if (ctx.kind !== "pedido") await openDetail(ctx.id);
       } else {
         await (ctx.kind === "cliente" ? loadClients() : loadProducts());
       }
     } catch (error) {
-      message(error.message, true);
+      if (ctx.kind === "producto" && ctx.id && error.status === 409) {
+        // No reemplazar la versión de un formulario antiguo ni reenviar sus datos.
+        $("#editDialog").close();
+        try {
+          await loadProducts();
+          message(error.message + ". Abre nuevamente el formulario para editar.", true);
+        } catch (refreshError) {
+          message(error.message + ". No se pudo actualizar la lista; recarga la página.", true);
+        }
+      } else {
+        message(error.message, true);
+      }
     } finally {
       save.disabled = false;
       save.textContent = "Guardar";
@@ -394,12 +416,32 @@
       return;
     }
     const plural = kind === "cliente" ? "clientes" : "productos";
+    let path = "/" + plural + "/" + encodeURIComponent(id);
+    if (kind === "producto") {
+      const record = state.productos.find(p => p.producto_id === id);
+      if (!record || !Number.isSafeInteger(record.version) || record.version < 0) {
+        message("No se conoce la versión del producto. Actualiza la lista antes de eliminar.", true);
+        return;
+      }
+      path += "?version=" + encodeURIComponent(record.version);
+    }
     if (!window.confirm("¿Eliminar " + id + "? Esta acción no elimina pedidos históricos asociados.")) return;
     try {
-      await request("/" + plural + "/" + encodeURIComponent(id), {method:"DELETE"});
+      await request(path, {method:"DELETE"});
       await (kind === "cliente" ? loadClients() : loadProducts());
       message("Documento " + id + " eliminado.");
-    } catch (error) { message(error.message, true); }
+    } catch (error) {
+      if (kind === "producto" && error.status === 409) {
+        try {
+          await loadProducts();
+          message(error.message + ". Revisa los datos antes de eliminar.", true);
+        } catch (refreshError) {
+          message(error.message + ". No se pudo actualizar la lista; recarga la página.", true);
+        }
+      } else {
+        message(error.message, true);
+      }
+    }
   }
 
   document.addEventListener("click", async function (event) {

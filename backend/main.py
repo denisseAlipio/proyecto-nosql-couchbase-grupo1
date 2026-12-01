@@ -105,6 +105,10 @@ class ProductoEntrada(BaseModel):
     activo: bool = True
 
 
+class ProductoActualizacion(ProductoEntrada):
+    version: int = Field(ge=0, strict=True)
+
+
 class ItemEntrada(BaseModel):
     producto_id: str
     cantidad: int = Field(gt=0)
@@ -196,42 +200,90 @@ def eliminar_cliente(cliente_id: str):
     return {"eliminado": cliente_id}
 
 
+def producto_con_version(doc: dict):
+    # Compatibilidad con documentos anteriores a ERR-003, sin migración masiva.
+    return {**doc, "version": doc.get("version", 0)}
+
+
 @app.get("/productos")
 def listar_productos(limite: int = Query(20, ge=1, le=100)):
-    return buscar("SELECT p.* FROM productos p LIMIT $limite", {"limite": limite})
+    return [producto_con_version(p) for p in buscar(
+        "SELECT p.* FROM productos p LIMIT $limite", {"limite": limite}
+    )]
 
 
 @app.get("/productos/{producto_id}")
 def consultar_producto(producto_id: str):
-    return obtener("productos", f"producto::{producto_id}")[0]
+    return producto_con_version(obtener("productos", f"producto::{producto_id}")[0])
 
 
 @app.post("/productos", status_code=201)
 def crear_producto(datos: ProductoEntrada):
     producto_id = f"PROD-{uuid4().hex[:10].upper()}"
-    doc = {"tipo": "producto", "producto_id": producto_id, **datos.model_dump()}
+    doc = {"tipo": "producto", "producto_id": producto_id,
+           **datos.model_dump(), "version": 0}
     return insertar("productos", f"producto::{producto_id}", doc)
 
 
-@app.put("/productos/{producto_id}")
-def actualizar_producto(producto_id: str, datos: ProductoEntrada):
+def mutar_producto(producto_id: str, version: int, cambios: dict | None):
+    """Comprueba la versión del cliente y escribe dentro de la misma transacción."""
     clave = f"producto::{producto_id}"
-    doc, cas = obtener("productos", clave)
-    doc.update(datos.model_dump())
-    return reemplazar("productos", clave, doc, cas)
+    respuesta = None
+    rechazo = None
+
+    def transaccion(ctx):
+        nonlocal respuesta, rechazo
+        respuesta = None
+        rechazo = None
+        try:
+            resultado = ctx.get(productos, clave)
+            doc = resultado.content_as[dict]
+            version_actual = doc.get("version", 0)
+            if version != version_actual:
+                raise HTTPException(409, "Producto modificado; actualiza los datos y reintenta")
+            if cambios is None:
+                ctx.remove(resultado)
+                respuesta = {"eliminado": producto_id}
+            else:
+                doc.update(cambios)
+                doc["version"] = version_actual + 1
+                ctx.replace(resultado, doc)
+                respuesta = doc
+        except DocumentNotFoundException as exc:
+            rechazo = HTTPException(404, f"Documento no encontrado: {clave}")
+            raise rechazo from exc
+        except HTTPException as exc:
+            rechazo = exc
+            raise
+
+    try:
+        cluster = obtener_cluster()
+        productos = obtener_coleccion("productos")
+        cluster.transactions.run(transaccion)
+    except TransactionCommitAmbiguous as exc:
+        raise HTTPException(503, f"Confirmación incierta del producto {producto_id}; consulta su estado antes de reintentar") from exc
+    except TransactionExpired as exc:
+        raise HTTPException(503, "La transacción agotó el tiempo de espera") from exc
+    except TransactionFailed as exc:
+        if rechazo is not None:
+            raise rechazo from exc
+        if isinstance(exc.inner_cause, DocumentNotFoundException):
+            raise HTTPException(404, f"Documento no encontrado: {clave}") from exc
+        raise HTTPException(503, "No fue posible completar la transacción del producto") from exc
+    except CouchbaseException as exc:
+        raise HTTPException(503, "No fue posible realizar la operación en Couchbase") from exc
+
+    return respuesta
+
+
+@app.put("/productos/{producto_id}")
+def actualizar_producto(producto_id: str, datos: ProductoActualizacion):
+    return mutar_producto(producto_id, datos.version, datos.model_dump(exclude={"version"}))
 
 
 @app.delete("/productos/{producto_id}")
-def eliminar_producto(producto_id: str):
-    clave = f"producto::{producto_id}"
-    _, cas = obtener("productos", clave)
-    try:
-        obtener_coleccion("productos").remove(clave, cas=cas)
-    except CasMismatchException:
-        raise HTTPException(409, "El producto cambió; vuelve a intentarlo")
-    except CouchbaseException:
-        raise HTTPException(503, "No fue posible eliminar el producto")
-    return {"eliminado": producto_id}
+def eliminar_producto(producto_id: str, version: int = Query(..., ge=0)):
+    return mutar_producto(producto_id, version, None)
 
 
 def normalizar_fecha(valor: str, campo: str) -> datetime:
@@ -380,6 +432,7 @@ def crear_pedido(datos: PedidoEntrada):
 
                 # El descuento queda preparado, no confirmado, hasta el commit.
                 producto["stock"] = stock - cantidad
+                producto["version"] = producto.get("version", 0) + 1
                 ctx.replace(resultado, producto)
 
             doc = {
