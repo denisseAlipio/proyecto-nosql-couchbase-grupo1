@@ -1,5 +1,7 @@
-# Configuración base para desarrollo local. Requiere inicialización manual por Web Console.
-# No ejecutar en la misma máquina si ya existe un contenedor llamado couchbase-grupo1.
+# CommerceFlow: dos nodos Couchbase para desarrollo local.
+# Requiere inicialización manual, incorporación del nodo 2 y Rebalance.
+# En la instalación ya validada, NO ejecutar compose up/down: el nodo 2
+# fue creado con docker run. Consultar documentacion/replicacion_couchbase.md.
 services:
   couchbase:
     image: couchbase/server:community-7.6.1
@@ -10,5 +12,18 @@ services:
     volumes:
       - couchbase_grupo1_data:/opt/couchbase/var
 
+  couchbase-nodo2:
+    image: couchbase/server:community-7.6.1
+    container_name: couchbase-grupo1-nodo2
+    hostname: couchbase-grupo1-nodo2
+    ports:
+      - "127.0.0.1:9091:8091"
+      - "127.0.0.1:21210:11210"
+    volumes:
+      - couchbase_grupo1_nodo2_data:/opt/couchbase/var
+
+# Ambos servicios comparten la red default del proyecto Compose.
 volumes:
   couchbase_grupo1_data:
+  couchbase_grupo1_nodo2_data:
+    name: couchbase_grupo1_nodo2_data

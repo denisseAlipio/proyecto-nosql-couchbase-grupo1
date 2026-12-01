@@ -1,0 +1,784 @@
+{
+  "fase": "sin_gsi",
+  "fecha": "2026-11-30T19:52:14.076426-05:00",
+  "consistencia": "REQUEST_PLUS",
+  "consultas": {
+    "Q01": {
+      "sql": "SELECT p.pedido_id, p.cliente_id, p.fecha_creacion, p.estado_actual, p.total, p.moneda FROM pedidos p ORDER BY STR_TO_MILLIS(p.fecha_creacion) DESC, p.pedido_id DESC LIMIT $limite OFFSET $desplazamiento",
+      "parametros": {
+        "limite": 20,
+        "desplazamiento": 0
+      },
+      "resumen": {
+        "indices": [
+          "#sequentialscan"
+        ],
+        "operadores": [
+          "Sequence",
+          "Sequence",
+          "PrimaryScan3",
+          "Fetch",
+          "Parallel",
+          "Sequence",
+          "InitialProject",
+          "Order",
+          "Offset",
+          "Limit"
+        ],
+        "fetch": true,
+        "order": true
+      },
+      "explain": [
+        {
+          "plan": {
+            "#operator": "Sequence",
+            "~children": [
+              {
+                "#operator": "Sequence",
+                "~children": [
+                  {
+                    "#operator": "PrimaryScan3",
+                    "as": "p",
+                    "bucket": "ecommerce_db",
+                    "index": "#sequentialscan",
+                    "index_projection": {
+                      "primary_key": true
+                    },
+                    "keyspace": "pedidos",
+                    "namespace": "default",
+                    "scope": "gestion_pedidos",
+                    "using": "sequentialscan"
+                  },
+                  {
+                    "#operator": "Fetch",
+                    "as": "p",
+                    "bucket": "ecommerce_db",
+                    "early_projection": [
+                      "cliente_id",
+                      "estado_actual",
+                      "fecha_creacion",
+                      "moneda",
+                      "pedido_id",
+                      "total"
+                    ],
+                    "keyspace": "pedidos",
+                    "namespace": "default",
+                    "scope": "gestion_pedidos"
+                  },
+                  {
+                    "#operator": "Parallel",
+                    "~child": {
+                      "#operator": "Sequence",
+                      "~children": [
+                        {
+                          "#operator": "InitialProject",
+                          "preserve_order": true,
+                          "result_terms": [
+                            {
+                              "expr": "(`p`.`pedido_id`)"
+                            },
+                            {
+                              "expr": "(`p`.`cliente_id`)"
+                            },
+                            {
+                              "expr": "(`p`.`fecha_creacion`)"
+                            },
+                            {
+                              "expr": "(`p`.`estado_actual`)"
+                            },
+                            {
+                              "expr": "(`p`.`total`)"
+                            },
+                            {
+                              "expr": "(`p`.`moneda`)"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  }
+                ]
+              },
+              {
+                "#operator": "Order",
+                "flags": 6,
+                "limit": "$limite",
+                "offset": "$desplazamiento",
+                "sort_terms": [
+                  {
+                    "desc": "\"desc\"",
+                    "expr": "str_to_millis((`p`.`fecha_creacion`))"
+                  },
+                  {
+                    "desc": "\"desc\"",
+                    "expr": "(`p`.`pedido_id`)"
+                  }
+                ]
+              },
+              {
+                "#operator": "Offset",
+                "expr": "$desplazamiento"
+              },
+              {
+                "#operator": "Limit",
+                "expr": "$limite"
+              }
+            ]
+          },
+          "text": "SELECT p.pedido_id, p.cliente_id, p.fecha_creacion, p.estado_actual, p.total, p.moneda FROM pedidos p ORDER BY STR_TO_MILLIS(p.fecha_creacion) DESC, p.pedido_id DESC LIMIT $limite OFFSET $desplazamiento"
+        }
+      ]
+    },
+    "Q02": {
+      "sql": "SELECT p.pedido_id, p.cliente_id, p.fecha_creacion, p.estado_actual, p.total, p.moneda FROM pedidos p WHERE p.cliente_id = $cliente_id ORDER BY STR_TO_MILLIS(p.fecha_creacion) DESC, p.pedido_id DESC LIMIT $limite OFFSET $desplazamiento",
+      "parametros": {
+        "limite": 20,
+        "desplazamiento": 0,
+        "cliente_id": "CLI-TEST-077"
+      },
+      "resumen": {
+        "indices": [
+          "#sequentialscan"
+        ],
+        "operadores": [
+          "Sequence",
+          "Sequence",
+          "PrimaryScan3",
+          "Fetch",
+          "Parallel",
+          "Sequence",
+          "Filter",
+          "InitialProject",
+          "Order",
+          "Offset",
+          "Limit"
+        ],
+        "fetch": true,
+        "order": true
+      },
+      "explain": [
+        {
+          "plan": {
+            "#operator": "Sequence",
+            "~children": [
+              {
+                "#operator": "Sequence",
+                "~children": [
+                  {
+                    "#operator": "PrimaryScan3",
+                    "as": "p",
+                    "bucket": "ecommerce_db",
+                    "index": "#sequentialscan",
+                    "index_projection": {
+                      "primary_key": true
+                    },
+                    "keyspace": "pedidos",
+                    "namespace": "default",
+                    "scope": "gestion_pedidos",
+                    "using": "sequentialscan"
+                  },
+                  {
+                    "#operator": "Fetch",
+                    "as": "p",
+                    "bucket": "ecommerce_db",
+                    "early_projection": [
+                      "cliente_id",
+                      "estado_actual",
+                      "fecha_creacion",
+                      "moneda",
+                      "pedido_id",
+                      "total"
+                    ],
+                    "keyspace": "pedidos",
+                    "namespace": "default",
+                    "scope": "gestion_pedidos"
+                  },
+                  {
+                    "#operator": "Parallel",
+                    "~child": {
+                      "#operator": "Sequence",
+                      "~children": [
+                        {
+                          "#operator": "Filter",
+                          "condition": "((`p`.`cliente_id`) = $cliente_id)"
+                        },
+                        {
+                          "#operator": "InitialProject",
+                          "preserve_order": true,
+                          "result_terms": [
+                            {
+                              "expr": "(`p`.`pedido_id`)"
+                            },
+                            {
+                              "expr": "(`p`.`cliente_id`)"
+                            },
+                            {
+                              "expr": "(`p`.`fecha_creacion`)"
+                            },
+                            {
+                              "expr": "(`p`.`estado_actual`)"
+                            },
+                            {
+                              "expr": "(`p`.`total`)"
+                            },
+                            {
+                              "expr": "(`p`.`moneda`)"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  }
+                ]
+              },
+              {
+                "#operator": "Order",
+                "flags": 6,
+                "limit": "$limite",
+                "offset": "$desplazamiento",
+                "sort_terms": [
+                  {
+                    "desc": "\"desc\"",
+                    "expr": "str_to_millis((`p`.`fecha_creacion`))"
+                  },
+                  {
+                    "desc": "\"desc\"",
+                    "expr": "(`p`.`pedido_id`)"
+                  }
+                ]
+              },
+              {
+                "#operator": "Offset",
+                "expr": "$desplazamiento"
+              },
+              {
+                "#operator": "Limit",
+                "expr": "$limite"
+              }
+            ]
+          },
+          "text": "SELECT p.pedido_id, p.cliente_id, p.fecha_creacion, p.estado_actual, p.total, p.moneda FROM pedidos p WHERE p.cliente_id = $cliente_id ORDER BY STR_TO_MILLIS(p.fecha_creacion) DESC, p.pedido_id DESC LIMIT $limite OFFSET $desplazamiento"
+        }
+      ]
+    },
+    "Q03": {
+      "sql": "SELECT p.pedido_id, p.cliente_id, p.fecha_creacion, p.estado_actual, p.total, p.moneda FROM pedidos p WHERE p.estado_actual = $estado ORDER BY STR_TO_MILLIS(p.fecha_creacion) DESC, p.pedido_id DESC LIMIT $limite OFFSET $desplazamiento",
+      "parametros": {
+        "limite": 20,
+        "desplazamiento": 0,
+        "estado": "pagado"
+      },
+      "resumen": {
+        "indices": [
+          "#sequentialscan"
+        ],
+        "operadores": [
+          "Sequence",
+          "Sequence",
+          "PrimaryScan3",
+          "Fetch",
+          "Parallel",
+          "Sequence",
+          "Filter",
+          "InitialProject",
+          "Order",
+          "Offset",
+          "Limit"
+        ],
+        "fetch": true,
+        "order": true
+      },
+      "explain": [
+        {
+          "plan": {
+            "#operator": "Sequence",
+            "~children": [
+              {
+                "#operator": "Sequence",
+                "~children": [
+                  {
+                    "#operator": "PrimaryScan3",
+                    "as": "p",
+                    "bucket": "ecommerce_db",
+                    "index": "#sequentialscan",
+                    "index_projection": {
+                      "primary_key": true
+                    },
+                    "keyspace": "pedidos",
+                    "namespace": "default",
+                    "scope": "gestion_pedidos",
+                    "using": "sequentialscan"
+                  },
+                  {
+                    "#operator": "Fetch",
+                    "as": "p",
+                    "bucket": "ecommerce_db",
+                    "early_projection": [
+                      "cliente_id",
+                      "estado_actual",
+                      "fecha_creacion",
+                      "moneda",
+                      "pedido_id",
+                      "total"
+                    ],
+                    "keyspace": "pedidos",
+                    "namespace": "default",
+                    "scope": "gestion_pedidos"
+                  },
+                  {
+                    "#operator": "Parallel",
+                    "~child": {
+                      "#operator": "Sequence",
+                      "~children": [
+                        {
+                          "#operator": "Filter",
+                          "condition": "((`p`.`estado_actual`) = $estado)"
+                        },
+                        {
+                          "#operator": "InitialProject",
+                          "preserve_order": true,
+                          "result_terms": [
+                            {
+                              "expr": "(`p`.`pedido_id`)"
+                            },
+                            {
+                              "expr": "(`p`.`cliente_id`)"
+                            },
+                            {
+                              "expr": "(`p`.`fecha_creacion`)"
+                            },
+                            {
+                              "expr": "(`p`.`estado_actual`)"
+                            },
+                            {
+                              "expr": "(`p`.`total`)"
+                            },
+                            {
+                              "expr": "(`p`.`moneda`)"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  }
+                ]
+              },
+              {
+                "#operator": "Order",
+                "flags": 6,
+                "limit": "$limite",
+                "offset": "$desplazamiento",
+                "sort_terms": [
+                  {
+                    "desc": "\"desc\"",
+                    "expr": "str_to_millis((`p`.`fecha_creacion`))"
+                  },
+                  {
+                    "desc": "\"desc\"",
+                    "expr": "(`p`.`pedido_id`)"
+                  }
+                ]
+              },
+              {
+                "#operator": "Offset",
+                "expr": "$desplazamiento"
+              },
+              {
+                "#operator": "Limit",
+                "expr": "$limite"
+              }
+            ]
+          },
+          "text": "SELECT p.pedido_id, p.cliente_id, p.fecha_creacion, p.estado_actual, p.total, p.moneda FROM pedidos p WHERE p.estado_actual = $estado ORDER BY STR_TO_MILLIS(p.fecha_creacion) DESC, p.pedido_id DESC LIMIT $limite OFFSET $desplazamiento"
+        }
+      ]
+    },
+    "Q04": {
+      "sql": "SELECT p.pedido_id, p.cliente_id, p.fecha_creacion, p.estado_actual, p.total, p.moneda FROM pedidos p WHERE STR_TO_MILLIS(p.fecha_creacion) >= STR_TO_MILLIS($desde) AND STR_TO_MILLIS(p.fecha_creacion) <= STR_TO_MILLIS($hasta) ORDER BY STR_TO_MILLIS(p.fecha_creacion) DESC, p.pedido_id DESC LIMIT $limite OFFSET $desplazamiento",
+      "parametros": {
+        "limite": 20,
+        "desplazamiento": 0,
+        "desde": "2026-11-01T05:00:00+00:00",
+        "hasta": "2026-12-01T04:59:59.999000+00:00"
+      },
+      "resumen": {
+        "indices": [
+          "#sequentialscan"
+        ],
+        "operadores": [
+          "Sequence",
+          "Sequence",
+          "PrimaryScan3",
+          "Fetch",
+          "Parallel",
+          "Sequence",
+          "Filter",
+          "InitialProject",
+          "Order",
+          "Offset",
+          "Limit"
+        ],
+        "fetch": true,
+        "order": true
+      },
+      "explain": [
+        {
+          "plan": {
+            "#operator": "Sequence",
+            "~children": [
+              {
+                "#operator": "Sequence",
+                "~children": [
+                  {
+                    "#operator": "PrimaryScan3",
+                    "as": "p",
+                    "bucket": "ecommerce_db",
+                    "index": "#sequentialscan",
+                    "index_projection": {
+                      "primary_key": true
+                    },
+                    "keyspace": "pedidos",
+                    "namespace": "default",
+                    "scope": "gestion_pedidos",
+                    "using": "sequentialscan"
+                  },
+                  {
+                    "#operator": "Fetch",
+                    "as": "p",
+                    "bucket": "ecommerce_db",
+                    "early_projection": [
+                      "cliente_id",
+                      "estado_actual",
+                      "fecha_creacion",
+                      "moneda",
+                      "pedido_id",
+                      "total"
+                    ],
+                    "keyspace": "pedidos",
+                    "namespace": "default",
+                    "scope": "gestion_pedidos"
+                  },
+                  {
+                    "#operator": "Parallel",
+                    "~child": {
+                      "#operator": "Sequence",
+                      "~children": [
+                        {
+                          "#operator": "Filter",
+                          "condition": "((str_to_millis($desde) <= str_to_millis((`p`.`fecha_creacion`))) and (str_to_millis((`p`.`fecha_creacion`)) <= str_to_millis($hasta)))"
+                        },
+                        {
+                          "#operator": "InitialProject",
+                          "preserve_order": true,
+                          "result_terms": [
+                            {
+                              "expr": "(`p`.`pedido_id`)"
+                            },
+                            {
+                              "expr": "(`p`.`cliente_id`)"
+                            },
+                            {
+                              "expr": "(`p`.`fecha_creacion`)"
+                            },
+                            {
+                              "expr": "(`p`.`estado_actual`)"
+                            },
+                            {
+                              "expr": "(`p`.`total`)"
+                            },
+                            {
+                              "expr": "(`p`.`moneda`)"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  }
+                ]
+              },
+              {
+                "#operator": "Order",
+                "flags": 6,
+                "limit": "$limite",
+                "offset": "$desplazamiento",
+                "sort_terms": [
+                  {
+                    "desc": "\"desc\"",
+                    "expr": "str_to_millis((`p`.`fecha_creacion`))"
+                  },
+                  {
+                    "desc": "\"desc\"",
+                    "expr": "(`p`.`pedido_id`)"
+                  }
+                ]
+              },
+              {
+                "#operator": "Offset",
+                "expr": "$desplazamiento"
+              },
+              {
+                "#operator": "Limit",
+                "expr": "$limite"
+              }
+            ]
+          },
+          "text": "SELECT p.pedido_id, p.cliente_id, p.fecha_creacion, p.estado_actual, p.total, p.moneda FROM pedidos p WHERE STR_TO_MILLIS(p.fecha_creacion) >= STR_TO_MILLIS($desde) AND STR_TO_MILLIS(p.fecha_creacion) <= STR_TO_MILLIS($hasta) ORDER BY STR_TO_MILLIS(p.fecha_creacion) DESC, p.pedido_id DESC LIMIT $limite OFFSET $desplazamiento"
+        }
+      ]
+    },
+    "Q05": {
+      "sql": "SELECT p.pedido_id, p.cliente_id, p.fecha_creacion, p.estado_actual, p.total, p.moneda FROM pedidos p WHERE p.cliente_id = $cliente_id AND p.estado_actual = $estado AND STR_TO_MILLIS(p.fecha_creacion) >= STR_TO_MILLIS($desde) AND STR_TO_MILLIS(p.fecha_creacion) <= STR_TO_MILLIS($hasta) ORDER BY STR_TO_MILLIS(p.fecha_creacion) DESC, p.pedido_id DESC LIMIT $limite OFFSET $desplazamiento",
+      "parametros": {
+        "limite": 20,
+        "desplazamiento": 0,
+        "cliente_id": "CLI-TEST-077",
+        "estado": "pagado",
+        "desde": "2026-11-01T05:00:00+00:00",
+        "hasta": "2026-12-01T04:59:59.999000+00:00"
+      },
+      "resumen": {
+        "indices": [
+          "#sequentialscan"
+        ],
+        "operadores": [
+          "Sequence",
+          "Sequence",
+          "PrimaryScan3",
+          "Fetch",
+          "Parallel",
+          "Sequence",
+          "Filter",
+          "InitialProject",
+          "Order",
+          "Offset",
+          "Limit"
+        ],
+        "fetch": true,
+        "order": true
+      },
+      "explain": [
+        {
+          "plan": {
+            "#operator": "Sequence",
+            "~children": [
+              {
+                "#operator": "Sequence",
+                "~children": [
+                  {
+                    "#operator": "PrimaryScan3",
+                    "as": "p",
+                    "bucket": "ecommerce_db",
+                    "index": "#sequentialscan",
+                    "index_projection": {
+                      "primary_key": true
+                    },
+                    "keyspace": "pedidos",
+                    "namespace": "default",
+                    "scope": "gestion_pedidos",
+                    "using": "sequentialscan"
+                  },
+                  {
+                    "#operator": "Fetch",
+                    "as": "p",
+                    "bucket": "ecommerce_db",
+                    "early_projection": [
+                      "cliente_id",
+                      "estado_actual",
+                      "fecha_creacion",
+                      "moneda",
+                      "pedido_id",
+                      "total"
+                    ],
+                    "keyspace": "pedidos",
+                    "namespace": "default",
+                    "scope": "gestion_pedidos"
+                  },
+                  {
+                    "#operator": "Parallel",
+                    "~child": {
+                      "#operator": "Sequence",
+                      "~children": [
+                        {
+                          "#operator": "Filter",
+                          "condition": "(((((`p`.`cliente_id`) = $cliente_id) and ((`p`.`estado_actual`) = $estado)) and (str_to_millis($desde) <= str_to_millis((`p`.`fecha_creacion`)))) and (str_to_millis((`p`.`fecha_creacion`)) <= str_to_millis($hasta)))"
+                        },
+                        {
+                          "#operator": "InitialProject",
+                          "preserve_order": true,
+                          "result_terms": [
+                            {
+                              "expr": "(`p`.`pedido_id`)"
+                            },
+                            {
+                              "expr": "(`p`.`cliente_id`)"
+                            },
+                            {
+                              "expr": "(`p`.`fecha_creacion`)"
+                            },
+                            {
+                              "expr": "(`p`.`estado_actual`)"
+                            },
+                            {
+                              "expr": "(`p`.`total`)"
+                            },
+                            {
+                              "expr": "(`p`.`moneda`)"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  }
+                ]
+              },
+              {
+                "#operator": "Order",
+                "flags": 6,
+                "limit": "$limite",
+                "offset": "$desplazamiento",
+                "sort_terms": [
+                  {
+                    "desc": "\"desc\"",
+                    "expr": "str_to_millis((`p`.`fecha_creacion`))"
+                  },
+                  {
+                    "desc": "\"desc\"",
+                    "expr": "(`p`.`pedido_id`)"
+                  }
+                ]
+              },
+              {
+                "#operator": "Offset",
+                "expr": "$desplazamiento"
+              },
+              {
+                "#operator": "Limit",
+                "expr": "$limite"
+              }
+            ]
+          },
+          "text": "SELECT p.pedido_id, p.cliente_id, p.fecha_creacion, p.estado_actual, p.total, p.moneda FROM pedidos p WHERE p.cliente_id = $cliente_id AND p.estado_actual = $estado AND STR_TO_MILLIS(p.fecha_creacion) >= STR_TO_MILLIS($desde) AND STR_TO_MILLIS(p.fecha_creacion) <= STR_TO_MILLIS($hasta) ORDER BY STR_TO_MILLIS(p.fecha_creacion) DESC, p.pedido_id DESC LIMIT $limite OFFSET $desplazamiento"
+        }
+      ]
+    },
+    "Q06": {
+      "sql": "SELECT p.estado_actual AS estado, COUNT(1) AS cantidad FROM pedidos p GROUP BY p.estado_actual",
+      "parametros": {},
+      "resumen": {
+        "indices": [
+          "#sequentialscan"
+        ],
+        "operadores": [
+          "Sequence",
+          "PrimaryScan3",
+          "Fetch",
+          "Parallel",
+          "Sequence",
+          "InitialGroup",
+          "IntermediateGroup",
+          "FinalGroup",
+          "Parallel",
+          "Sequence",
+          "InitialProject"
+        ],
+        "fetch": true,
+        "order": false
+      },
+      "explain": [
+        {
+          "plan": {
+            "#operator": "Sequence",
+            "~children": [
+              {
+                "#operator": "PrimaryScan3",
+                "as": "p",
+                "bucket": "ecommerce_db",
+                "index": "#sequentialscan",
+                "index_projection": {
+                  "primary_key": true
+                },
+                "keyspace": "pedidos",
+                "namespace": "default",
+                "scope": "gestion_pedidos",
+                "using": "sequentialscan"
+              },
+              {
+                "#operator": "Fetch",
+                "as": "p",
+                "bucket": "ecommerce_db",
+                "early_projection": [
+                  "estado_actual"
+                ],
+                "keyspace": "pedidos",
+                "namespace": "default",
+                "scope": "gestion_pedidos"
+              },
+              {
+                "#operator": "Parallel",
+                "~child": {
+                  "#operator": "Sequence",
+                  "~children": [
+                    {
+                      "#operator": "InitialGroup",
+                      "aggregates": [
+                        "count(1)"
+                      ],
+                      "flags": 4,
+                      "group_keys": [
+                        "(`p`.`estado_actual`)"
+                      ]
+                    }
+                  ]
+                }
+              },
+              {
+                "#operator": "IntermediateGroup",
+                "aggregates": [
+                  "count(1)"
+                ],
+                "flags": 4,
+                "group_keys": [
+                  "(`p`.`estado_actual`)"
+                ]
+              },
+              {
+                "#operator": "FinalGroup",
+                "aggregates": [
+                  "count(1)"
+                ],
+                "flags": 4,
+                "group_keys": [
+                  "(`p`.`estado_actual`)"
+                ]
+              },
+              {
+                "#operator": "Parallel",
+                "~child": {
+                  "#operator": "Sequence",
+                  "~children": [
+                    {
+                      "#operator": "InitialProject",
+                      "discard_original": true,
+                      "preserve_order": true,
+                      "result_terms": [
+                        {
+                          "as": "estado",
+                          "expr": "(`p`.`estado_actual`)"
+                        },
+                        {
+                          "as": "cantidad",
+                          "expr": "count(1)"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          "text": "SELECT p.estado_actual AS estado, COUNT(1) AS cantidad FROM pedidos p GROUP BY p.estado_actual"
+        }
+      ]
+    }
+  }
+}

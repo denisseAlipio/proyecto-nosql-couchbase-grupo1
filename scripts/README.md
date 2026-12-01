@@ -1,6 +1,6 @@
-# Scripts originales de pruebas Couchbase (Grupo 1)
+# Scripts de carga y evaluación Couchbase (Grupo 1)
 
-Estos cinco archivos Python fueron recuperados de la laptop de desarrollo y aportados al proyecto. **No se ejecutaron nuevamente durante esta incorporación a GitHub.** Los tiempos y conteos del informe corresponden a las pruebas previas.
+Los cinco scripts originales de carga y pruebas fueron recuperados de la laptop de desarrollo y aportados al proyecto. **No se ejecutaron nuevamente durante esta incorporación a GitHub.** Los tiempos y conteos del informe corresponden a las pruebas previas.
 
 ## Orden y función
 1. `prueba_conexion.py`: verifica acceso a `cliente::CLI-001`.
@@ -24,3 +24,17 @@ Para inspeccionar el código sin ejecutarlo, abrir los archivos en un editor de 
 Consultar `sql/verificar_carga_100k.sqlpp` desde Query Workbench. Los resultados de referencia del informe fueron 100 000 pedidos, 100 clientes distintos y 99 999 pedidos sintéticos diversificados; la ejecución actual podría variar si se modifica el entorno.
 
 **No subir archivos de contraseñas, volúmenes Docker ni exportaciones de datos sensibles.**
+
+## Evaluación experimental (fase 2)
+
+| Script | Función |
+|---|---|
+| `commerceflow_planes_gsi.py` | Capturar planes EXPLAIN de seis consultas. |
+| `commerceflow_rendimiento_gsi_v2.py` | Medir tiempos de las seis consultas. |
+| `commerceflow_consistencia_gsi.py` | Evaluar lecturas inmediatas con NOT_BOUNDED y REQUEST_PLUS. |
+
+Consultar [metodología y resultados originales](../documentacion/resultados_experimentales/README.md) y revisar el código/argumentos de cada script antes de ejecutarlo. Utilizar un entorno separado y controlado para reproducir el escenario sin índices; no eliminar índices del clúster operativo. El ensayo de consistencia escribe y elimina documentos temporales; no tratarlo como una prueba de solo lectura. No ejecutar pruebas de escritura sobre datos ajenos.
+
+En el equipo de integración se conservó un pedido adicional de prueba del ciclo completo (100 001 pedidos en total). Los generadores originales no lo reproducen por sí solos. Los resultados dependen del hardware, distribución de datos, índices, estado del clúster y versión de las dependencias.
+
+Ver [OBS-001](../documentacion/OBS-001_fechas_sinteticas.md): 104 fechas de creación sintéticas fuera de 2026; el generador original y el conjunto medido se mantienen sin modificaciones. No volver a cargar los datos para corregir esta observación.

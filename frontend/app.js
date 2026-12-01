@@ -5,8 +5,12 @@
   const API = "http://127.0.0.1:8000";
   const state = {
     clientes: [], productos: [], pedidos: [], estados: {},
-    modal: null, selectedOrder: null, toastTimer: null
+    modal: null, selectedOrder: null, toastTimer: null,
+    catalogClientes: [], catalogProductos: [], openingOrder: false,
+    pagination: Object.fromEntries(["clientes", "productos", "pedidos"].map(name =>
+      [name, {offset: 0, more: false, busy: false, sequence: 0, filters: ""}]))
   };
+  const PAGE_SIZE = 20;
   const estados = ["pendiente", "pagado", "preparado", "enviado", "entregado"];
   const labels = {
     dashboard: "Panel general", pedidos: "Pedidos",
@@ -54,7 +58,9 @@
       const explanation = typeof detail === "string" ? detail :
         Array.isArray(detail) ? detail.map((item) => item.msg || "Dato inválido").join(", ") :
         "No fue posible completar la operación.";
-      throw new Error(response.status + " — " + explanation);
+      const error = new Error(response.status + " — " + explanation);
+      error.status = response.status;
+      throw error;
     }
     return data;
   }
@@ -89,7 +95,7 @@
   function renderOrders() {
     const rows = state.pedidos.map(orderRow);
     $("#allOrders").innerHTML = rows.length ? rows.join("") : emptyRow(6, "No hay pedidos con esos filtros.");
-    $("#recentOrders").innerHTML = rows.length ? rows.slice(0, 6).join("") : emptyRow(6, "No hay pedidos recientes.");
+
   }
 
   function renderClients() {
@@ -136,28 +142,71 @@
     }).join("");
   }
 
-  async function loadClients() {
-    state.clientes = await request("/clientes?limite=100");
-    renderClients();
+  const renderPage = {clientes: renderClients, productos: renderProducts, pedidos: renderOrders};
+
+  function renderPagination(name) {
+    const page = state.pagination[name];
+    const nav = $("#pagination-" + name);
+    nav.querySelector("[data-page-label]").textContent = "Página " +
+      (Math.floor(page.offset / PAGE_SIZE) + 1) + " · " +
+      (state[name].length ? "Registros " + (page.offset + 1) + "–" + (page.offset + state[name].length) : "Sin registros");
+    nav.querySelector('[data-step="-1"]').disabled = page.busy || page.offset === 0;
+    nav.querySelector('[data-step="1"]').disabled = page.busy || !page.more;
+    nav.setAttribute("aria-busy", String(page.busy));
   }
-  async function loadProducts() {
-    state.productos = await request("/productos?limite=100");
-    renderProducts();
+
+  async function loadPage(name, offset = state.pagination[name].offset, filters = state.pagination[name].filters) {
+    const page = state.pagination[name];
+    const seq = ++page.sequence;
+    page.busy = true;
+    renderPagination(name);
+    try {
+      let rows;
+      // Pedir un registro adicional para saber si existe otra página, sin COUNT global.
+      do {
+        const params = new URLSearchParams(filters);
+        params.set("limite", String(PAGE_SIZE + 1));
+        params.set("desplazamiento", String(offset));
+        rows = await request("/" + name + "?" + params.toString());
+        if (seq !== page.sequence) return;
+        if (rows.length || offset === 0) break;
+        // Si se elimina el último registro de una página, retroceder.
+        offset = Math.max(0, offset - PAGE_SIZE);
+      } while (true);
+      state[name] = rows.slice(0, PAGE_SIZE);
+      page.offset = offset;
+      page.more = rows.length > PAGE_SIZE;
+      page.filters = filters;
+      renderPage[name]();
+    } catch (error) {
+      if (seq === page.sequence) throw error;
+    } finally {
+      if (seq === page.sequence) {
+        page.busy = false;
+        renderPagination(name);
+      }
+    }
   }
+
+  const loadClients = () => loadPage("clientes");
+  const loadProducts = () => loadPage("productos");
+  const loadOrders = () => loadPage("pedidos");
+
   async function loadSummary() {
-    const data = await request("/dashboard/resumen");
+    const [data, recent] = await Promise.all([
+      request("/dashboard/resumen"), request("/pedidos?limite=6&desplazamiento=0")
+    ]);
     state.estados = data.pedidos_por_estado || {};
     renderSummary();
+    $("#recentOrders").innerHTML = recent.length ? recent.map(orderRow).join("") : emptyRow(6, "No hay pedidos recientes.");
   }
-  async function loadOrders() {
+  function orderFilterParams() {
     const form = new FormData($("#orderFilters"));
     const params = new URLSearchParams();
     for (const key of ["cliente_id", "estado", "fecha_desde", "fecha_hasta"]) {
       const value = String(form.get(key) || "").trim();
       if (!value) continue;
       if (key === "fecha_desde" || key === "fecha_hasta") {
-        // La fecha elegida se interpreta en el horario local del navegador.
-        // Couchbase guarda los pedidos nuevos como ISO 8601 UTC (+00:00).
         const hour = key === "fecha_desde" ? "T00:00:00" : "T23:59:59";
         const inUtc = new Date(value + hour).toISOString().replace(".000Z", "+00:00");
         params.set(key, inUtc);
@@ -165,15 +214,40 @@
         params.set(key, value);
       }
     }
-    params.set("limite", "20");
-    state.pedidos = await request("/pedidos?" + params.toString());
-    renderOrders();
+    return params.toString();
   }
   async function loadAll() {
     const results = await Promise.allSettled([loadClients(), loadProducts(), loadOrders(), loadSummary()]);
     const failed = results.filter((r) => r.status === "rejected");
     setConnection(failed.length < 4);
     if (failed.length) message(failed[0].reason.message, true);
+  }
+
+  // El selector de pedidos no depende de la página visible del catálogo.
+  async function loadCatalog(name) {
+    const records = new Map();
+    const id = name === "clientes" ? "cliente_id" : "producto_id";
+    for (let offset = 0; ; offset += 100) {
+      const rows = await request("/" + name + "?limite=100&desplazamiento=" + offset);
+      for (const row of rows) records.set(row[id], row);
+      if (rows.length < 100) return [...records.values()];
+    }
+  }
+  async function openOrderForm(button) {
+    if (state.openingOrder) return;
+    state.openingOrder = true;
+    button.disabled = true;
+    try {
+      [state.catalogClientes, state.catalogProductos] = await Promise.all([
+        loadCatalog("clientes"), loadCatalog("productos")
+      ]);
+      if (!$("#editDialog").open) openForm("pedido");
+    } catch (error) {
+      message(error.message, true);
+    } finally {
+      state.openingOrder = false;
+      button.disabled = false;
+    }
   }
 
   function field(label, name, type, value, required, attrs) {
@@ -187,7 +261,7 @@
   }
 
   function optionsFor(selectValue) {
-    const opts = state.productos.filter(p => p.activo !== false && Number(p.stock) > 0);
+    const opts = state.catalogProductos.filter(p => p.activo !== false && Number(p.stock) > 0);
     return '<option value="">Selecciona un producto</option>' + opts.map(p =>
       '<option value="' + clean(p.producto_id) + '" ' +
       (selectValue === p.producto_id ? "selected" : "") + '>' +
@@ -205,7 +279,7 @@
   function updateTotalPreview() {
     let total = 0;
     $$(".item-row").forEach((row) => {
-      const p = state.productos.find(z => z.producto_id === row.querySelector(".item-product").value);
+      const p = state.catalogProductos.find(z => z.producto_id === row.querySelector(".item-product").value);
       if (p) total += Number(p.precio || 0) * Number(row.querySelector(".item-quantity").value || 0);
     });
     const el = $("#previewTotal");
@@ -216,7 +290,13 @@
     let record;
     if (kind === "cliente") record = state.clientes.find(c => c.cliente_id === id);
     if (kind === "producto") record = state.productos.find(p => p.producto_id === id);
-    state.modal = {kind, id: id || null};
+    if (kind === "producto" && id &&
+        (!record || !Number.isSafeInteger(record.version) || record.version < 0)) {
+      message("No se conoce la versión del producto. Actualiza la lista antes de editar.", true);
+      return;
+    }
+    // Conservar la versión de los datos que se muestran al abrir el formulario.
+    state.modal = {kind, id: id || null, version: record?.version};
     $("#dialogTitle").textContent =
       (kind === "cliente" ? (id ? "Editar cliente" : "Nuevo cliente") :
         kind === "producto" ? (id ? "Editar producto" : "Nuevo producto") :
@@ -245,14 +325,14 @@
     } else if (kind === "pedido") {
       html = '<label class="field">Cliente <select name="cliente_id" required>' +
         '<option value="">Selecciona un cliente</option>' +
-        state.clientes.filter(c => c.activo !== false).map(c =>
+        state.catalogClientes.filter(c => c.activo !== false).map(c =>
           '<option value="' + clean(c.cliente_id) + '">' + clean(c.nombre) + ' (' +
           clean(c.cliente_id) + ')</option>').join("") +
         '</select></label><div class="detail-heading">Productos y cantidades</div>' +
         '<div id="itemsBox"></div><button type="button" class="btn btn-plain" id="addItemButton">+ Añadir producto</button>' +
         field("Dirección de envío","direccion_envio","text","Trujillo, Peru") +
         '<div class="summary-line"><span>Total estimado</span><strong id="previewTotal">S/ 0,00</strong></div>' +
-        '<p class="form-tip">El backend valida existencias y calcula el total. Por ahora, el stock se comprueba pero no se descuenta.</p>';
+        '<p class="form-tip">El backend valida existencias y calcula el total. El stock se descuenta al crear el pedido.</p>';
     } else if (kind === "pago") {
       html = '<p class="form-tip">Pago ficticio: no se realizará ningún cobro real.</p>' +
         '<div class="form-grid">' + field("Método","metodo","text","transferencia",true) +
@@ -309,6 +389,7 @@
           stock: Number(form.get("stock")),
           moneda: "PEN", activo: $("#editForm [name=activo]").checked
         };
+        if (ctx.id) payload.version = ctx.version;
       } else if (ctx.kind === "pedido") {
         const items = $$(".item-row").map(row => ({
           producto_id: row.querySelector(".item-product").value,
@@ -337,13 +418,26 @@
       const isOrder = ["pedido","pago","envio","estado"].includes(ctx.kind);
       message((ctx.kind === "pedido" ? "Pedido " + result.pedido_id + " creado" : "Cambios guardados correctamente") + ".");
       if (isOrder) {
-        await Promise.all([loadOrders(), loadSummary()]);
+        const refresh = [loadOrders(), loadSummary()];
+        if (ctx.kind === "pedido") refresh.push(loadProducts());
+        await Promise.all(refresh);
         if (ctx.kind !== "pedido") await openDetail(ctx.id);
       } else {
         await (ctx.kind === "cliente" ? loadClients() : loadProducts());
       }
     } catch (error) {
-      message(error.message, true);
+      if (ctx.kind === "producto" && ctx.id && error.status === 409) {
+        // No reemplazar la versión de un formulario antiguo ni reenviar sus datos.
+        $("#editDialog").close();
+        try {
+          await loadProducts();
+          message(error.message + ". Abre nuevamente el formulario para editar.", true);
+        } catch (refreshError) {
+          message(error.message + ". No se pudo actualizar la lista; recarga la página.", true);
+        }
+      } else {
+        message(error.message, true);
+      }
     } finally {
       save.disabled = false;
       save.textContent = "Guardar";
@@ -394,12 +488,32 @@
       return;
     }
     const plural = kind === "cliente" ? "clientes" : "productos";
+    let path = "/" + plural + "/" + encodeURIComponent(id);
+    if (kind === "producto") {
+      const record = state.productos.find(p => p.producto_id === id);
+      if (!record || !Number.isSafeInteger(record.version) || record.version < 0) {
+        message("No se conoce la versión del producto. Actualiza la lista antes de eliminar.", true);
+        return;
+      }
+      path += "?version=" + encodeURIComponent(record.version);
+    }
     if (!window.confirm("¿Eliminar " + id + "? Esta acción no elimina pedidos históricos asociados.")) return;
     try {
-      await request("/" + plural + "/" + encodeURIComponent(id), {method:"DELETE"});
+      await request(path, {method:"DELETE"});
       await (kind === "cliente" ? loadClients() : loadProducts());
       message("Documento " + id + " eliminado.");
-    } catch (error) { message(error.message, true); }
+    } catch (error) {
+      if (kind === "producto" && error.status === 409) {
+        try {
+          await loadProducts();
+          message(error.message + ". Revisa los datos antes de eliminar.", true);
+        } catch (refreshError) {
+          message(error.message + ". No se pudo actualizar la lista; recarga la página.", true);
+        }
+      } else {
+        message(error.message, true);
+      }
+    }
   }
 
   document.addEventListener("click", async function (event) {
@@ -407,6 +521,16 @@
     if (!target) return;
     if (target.dataset.view) { show(target.dataset.view); return; }
     if (target.dataset.close) { document.getElementById(target.dataset.close).close(); return; }
+    if (target.dataset.page) {
+      const name = target.dataset.page;
+      const page = state.pagination[name];
+      const step = Number(target.dataset.step);
+      if (!page || page.busy || (step === 1 && !page.more) || (step === -1 && page.offset === 0)) return;
+      try { await loadPage(name, Math.max(0, page.offset + step * PAGE_SIZE)); }
+      catch (error) { message(error.message, true); }
+      return;
+    }
+    if (target.dataset.open === "pedido") { await openOrderForm(target); return; }
     if (target.dataset.open) { openForm(target.dataset.open); return; }
     if (target.dataset.edit) { openForm(target.dataset.edit, target.dataset.id); return; }
     if (target.dataset.delete) { await removeEntity(target.dataset.delete, target.dataset.id); return; }
@@ -430,11 +554,11 @@
   $("#editForm").addEventListener("submit", saveForm);
   $("#orderFilters").addEventListener("submit", async (e) => {
     e.preventDefault();
-    try { await loadOrders(); } catch (error) { message(error.message, true); }
+    try { await loadPage("pedidos", 0, orderFilterParams()); } catch (error) { message(error.message, true); }
   });
   $("#clearFilters").addEventListener("click", async () => {
     $("#orderFilters").reset();
-    try { await loadOrders(); } catch (error) { message(error.message, true); }
+    try { await loadPage("pedidos", 0, orderFilterParams()); } catch (error) { message(error.message, true); }
   });
   $("#refreshBtn").addEventListener("click", loadAll);
 
@@ -442,5 +566,6 @@
   renderOrders();
   renderClients();
   renderProducts();
+  for (const name of Object.keys(state.pagination)) renderPagination(name);
   loadAll();
 })();
