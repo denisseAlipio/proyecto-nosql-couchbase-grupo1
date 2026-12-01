@@ -14,6 +14,7 @@ from couchbase.exceptions import (
     TransactionExpired,
     TransactionFailed,
 )
+from couchbase.n1ql import QueryScanConsistency
 from couchbase.options import QueryOptions
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
@@ -83,7 +84,10 @@ def reemplazar(nombre: str, clave: str, documento: dict, cas: int):
 def buscar(sql: str, params: dict):
     try:
         return [fila for fila in obtener_scope().query(
-            sql, QueryOptions(named_parameters=params)
+            sql, QueryOptions(
+                named_parameters=params,
+                scan_consistency=QueryScanConsistency.REQUEST_PLUS,
+            )
         )]
     except CouchbaseException:
         raise HTTPException(
